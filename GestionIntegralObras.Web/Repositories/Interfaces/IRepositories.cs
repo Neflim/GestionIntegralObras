@@ -33,6 +33,7 @@ namespace GestionIntegralObras.Web.Repositories.Interfaces
         Task RegistrarSalidaAsync(int asistenciaId, TimeSpan horaSalida, int usuarioId, string? observaciones);
         Task<int> RegistrarPresentesFaltantesAsync(DateTime fecha, TimeSpan horaEntrada, int usuarioId);
         Task ActualizarAsync(Asistencia asistencia, int usuarioModificacionId);
+        Task EliminarAsync(int id);
         Task RegistrarAuditoriaAsync(int usuarioId, string modulo, string accion, string entidad, int? entidadId, string detalle);
     }
 
@@ -40,10 +41,13 @@ namespace GestionIntegralObras.Web.Repositories.Interfaces
     {
         Task<List<Herramienta>> ObtenerTodasAsync(string? busqueda = null, int? categoriaId = null);
         Task<Herramienta?> ObtenerPorIdAsync(int id);
+        Task<string> ProximoCodigoAsync();
         Task<int> CrearAsync(Herramienta herramienta);
         Task ActualizarAsync(Herramienta herramienta);
-        Task<List<CategoriaHerramienta>> ObtenerCategoriasAsync();
+        Task RegistrarReparacionAsync(int id, int cantidad, bool descartar);
+        Task<List<CategoriaHerramienta>> ObtenerCategoriasAsync(bool soloActivas = false);
         Task<int> CrearCategoriaAsync(CategoriaHerramienta categoria);
+        Task CambiarEstadoCategoriaAsync(int id, bool activa);
         Task<List<EntregaHerramienta>> ObtenerEntregasAsync(string? estado = null, int? obraId = null);
         Task<EntregaHerramienta?> ObtenerEntregaPorIdAsync(int id);
         Task<int> RegistrarEntregaTransaccionalAsync(EntregaHerramienta entrega);
@@ -54,9 +58,10 @@ namespace GestionIntegralObras.Web.Repositories.Interfaces
     {
         Task<List<Material>> ObtenerTodosAsync(string? busqueda = null, int? categoriaId = null, string? disponibilidad = null);
         Task<Material?> ObtenerPorIdAsync(int id);
+        Task<string> ProximoCodigoAsync();
         Task<int> CrearAsync(Material material);
         Task ActualizarAsync(Material material);
-        Task BajaLogicaAsync(int id);
+        Task<bool> TieneMovimientosAsync(int materialId);
         Task<List<CategoriaMaterial>> ObtenerCategoriasAsync(bool soloActivas = false);
         Task<int> CrearCategoriaAsync(CategoriaMaterial categoria);
         Task ActualizarCategoriaAsync(CategoriaMaterial categoria);
@@ -74,6 +79,7 @@ namespace GestionIntegralObras.Web.Repositories.Interfaces
     {
         Task<List<Obra>> ObtenerTodasAsync(string? estado = null);
         Task<Obra?> ObtenerPorIdAsync(int id);
+        Task<string> ProximoCodigoAsync(DateTime fechaInicio);
         Task<int> CrearAsync(Obra obra);
         Task ActualizarAsync(Obra obra);
         Task FinalizarObraAsync(int id, DateTime fechaFinalizacion);
@@ -103,9 +109,11 @@ namespace GestionIntegralObras.Web.Repositories.Interfaces
     public interface IUsuariosRepository
     {
         Task<Usuario?> ObtenerPorNombreUsuarioAsync(string nombreUsuario);
+        Task<Usuario?> ObtenerPorIdAsync(int id);
         Task<List<Usuario>> ObtenerTodosAsync();
         Task<List<Rol>> ObtenerRolesAsync();
         Task<int> CrearAsync(Usuario usuario);
+        Task ActualizarAsync(Usuario usuario);
         Task ActualizarEstadoAsync(int id, bool activo);
         Task ActualizarUltimoAccesoAsync(int id);
         Task ActualizarPasswordHashAsync(int id, string hash);

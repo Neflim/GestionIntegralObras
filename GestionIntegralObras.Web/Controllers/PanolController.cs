@@ -31,12 +31,8 @@ namespace GestionIntegralObras.Web.Controllers
         [Authorize(Roles = "Administrador,Encargado de pañol")]
         public async Task<IActionResult> NuevaEntrega()
         {
-            var vm = new EntregaHerramientaFormViewModel
-            {
-                HerramientasDisponibles = (await _panolService.ListarHerramientasAsync()).Where(h => h.CantidadDisponible > 0).ToList(),
-                Trabajadores = await _personalService.ListarAsync(estado: "Activo"),
-                ObrasActivas = await _obrasService.ListarAsync(estado: "Activa")
-            };
+            var vm = new EntregaHerramientaFormViewModel();
+            await CargarListasAsync(vm);
             return View(vm);
         }
 
@@ -47,17 +43,15 @@ namespace GestionIntegralObras.Web.Controllers
         {
             if (!ModelState.IsValid)
             {
-                vm.HerramientasDisponibles = (await _panolService.ListarHerramientasAsync()).Where(h => h.CantidadDisponible > 0).ToList();
-                vm.Trabajadores = await _personalService.ListarAsync(estado: "Activo");
-                vm.ObrasActivas = await _obrasService.ListarAsync(estado: "Activa");
+                await CargarListasAsync(vm);
                 return View(vm);
             }
             try
             {
                 await _panolService.RegistrarEntregaAsync(new EntregaHerramienta
                 {
-                    HerramientaId = vm.HerramientaId,
-                    TrabajadorId = vm.TrabajadorId,
+                    HerramientaId = vm.HerramientaId!.Value,
+                    TrabajadorId = vm.TrabajadorId!.Value,
                     ObraId = vm.ObraId,
                     Cantidad = vm.Cantidad,
                     EstadoInicial = vm.EstadoInicial,
@@ -70,11 +64,18 @@ namespace GestionIntegralObras.Web.Controllers
             catch (Exception ex)
             {
                 ModelState.AddModelError(string.Empty, MensajesError.Obtener(ex));
-                vm.HerramientasDisponibles = (await _panolService.ListarHerramientasAsync()).Where(h => h.CantidadDisponible > 0).ToList();
-                vm.Trabajadores = await _personalService.ListarAsync(estado: "Activo");
-                vm.ObrasActivas = await _obrasService.ListarAsync(estado: "Activa");
+                await CargarListasAsync(vm);
                 return View(vm);
             }
+        }
+
+        private async Task CargarListasAsync(EntregaHerramientaFormViewModel vm)
+        {
+            vm.HerramientasDisponibles = (await _panolService.ListarHerramientasAsync())
+                .Where(h => h.Estado == "Operativa" && h.CantidadDisponible > 0)
+                .ToList();
+            vm.Trabajadores = await _personalService.ListarAsync(estado: "Activo");
+            vm.ObrasActivas = await _obrasService.ListarAsync(estado: "Activa");
         }
 
         [Authorize(Roles = "Administrador,Encargado de pañol")]

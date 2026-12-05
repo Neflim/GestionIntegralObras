@@ -17,10 +17,12 @@ namespace GestionIntegralObras.Web.Controllers
         private readonly IPersonalService _service;
         private readonly ImportadorTrabajadores _importador;
         private readonly ILogger<PersonalController> _logger;
+        private readonly IPanolService _panolService;
 
-        public PersonalController(IPersonalService service, ImportadorTrabajadores importador, ILogger<PersonalController> logger)
+        public PersonalController(IPersonalService service, ImportadorTrabajadores importador, ILogger<PersonalController> logger, IPanolService panolService)
         {
             _service = service;
+            _panolService = panolService;
             _importador = importador;
             _logger = logger;
         }
@@ -35,7 +37,8 @@ namespace GestionIntegralObras.Web.Controllers
                 Estado = estado,
                 Trabajadores = await _service.ListarAsync(busqueda, sector, puesto, estado == "Todos" ? null : estado),
                 Sectores = await _service.ObtenerSectoresAsync(),
-                Puestos = await _service.ObtenerPuestosAsync()
+                Puestos = await _service.ObtenerPuestosAsync(),
+                HerramientasSinDevolver = await HerramientasSinDevolverAsync()
             };
             return View(vm);
         }
@@ -117,6 +120,7 @@ namespace GestionIntegralObras.Web.Controllers
                 };
                 await _service.ActualizarAsync(entidad, ObtenerUsuarioActualId());
                 TempData["Exito"] = "Datos del trabajador actualizados.";
+                if (entidad.Estado == "Inactivo") await AvisarSiDebeHerramientasAsync(entidad.Id);
                 return RedirectToAction(nameof(Index));
             }
             catch (Exception ex)
@@ -212,12 +216,30 @@ namespace GestionIntegralObras.Web.Controllers
             {
                 await _service.DarDeBajaAsync(id, motivoBaja, ObtenerUsuarioActualId());
                 TempData["Exito"] = "Baja administrativa registrada en el historial.";
+                await AvisarSiDebeHerramientasAsync(id);
             }
             catch (Exception ex)
             {
                 TempData["Error"] = MensajesError.Obtener(ex);
             }
             return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>Qué tiene cada trabajador sin devolver, por ejemplo "2 × Amoladora, 1 × Taladro".</summary>
+        private async Task<Dictionary<int, string>> HerramientasSinDevolverAsync()
+        {
+            var pendientes = await _panolService.ListarEntregasAsync("ConPendiente");
+            return pendientes
+                .GroupBy(e => e.TrabajadorId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => string.Join(", ", g.GroupBy(e => e.HerramientaNombre).Select(h => $"{h.Sum(e => e.CantidadPendiente)} × {h.Key}")));
+        }
+
+        private async Task AvisarSiDebeHerramientasAsync(int trabajadorId)
+        {
+            if ((await HerramientasSinDevolverAsync()).TryGetValue(trabajadorId, out var lista))
+                TempData["Aviso"] = $"Atención: todavía no devolvió {lista}. Avisá en el pañol para que se registre la devolución.";
         }
     }
 }

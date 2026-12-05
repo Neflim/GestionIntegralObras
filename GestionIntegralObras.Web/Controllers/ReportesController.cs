@@ -22,6 +22,7 @@ namespace GestionIntegralObras.Web.Controllers
 
         public async Task<IActionResult> Index(ReporteFiltroViewModel filtro)
         {
+            ElegirTipo(filtro);
             if (!PuedeVer(filtro)) return Forbid();
             try
             {
@@ -52,6 +53,7 @@ namespace GestionIntegralObras.Web.Controllers
 
         private async Task<IActionResult> ExportarAsync(ReporteFiltroViewModel filtro, string formato, Func<ReporteFiltroViewModel, IActionResult> generar)
         {
+            ElegirTipo(filtro);
             if (!PuedeVer(filtro)) return Forbid();
             try
             {
@@ -76,10 +78,14 @@ namespace GestionIntegralObras.Web.Controllers
             return View("Index", filtro);
         }
 
-        // El listado de personal incluye CUIL y fecha de nacimiento
-        private bool PuedeVer(ReporteFiltroViewModel filtro)
-            => filtro.TipoReporte != "Personal"
-               || User.IsInRole("Administrador") || User.IsInRole("Encargado de personal") || User.IsInRole("Supervisor");
+        /// <summary>Si no se pidió un reporte (al entrar desde el menú) se muestra el primero que el usuario puede ver.</summary>
+        private void ElegirTipo(ReporteFiltroViewModel filtro)
+        {
+            if (Request.Query.ContainsKey("TipoReporte") && ReporteFiltroViewModel.Tipos.ContainsKey(filtro.TipoReporte ?? "")) return;
+            filtro.TipoReporte = PermisosReportes.Permitidos(User).Select(t => t.Key).FirstOrDefault() ?? string.Empty;
+        }
+
+        private bool PuedeVer(ReporteFiltroViewModel filtro) => PermisosReportes.Permitido(User, filtro.TipoReporte);
 
         private static string NombreArchivo(ReporteFiltroViewModel r, string extension)
             => $"Reporte_{r.TipoReporte}_{DateTime.Now:yyyyMMdd_HHmm}.{extension}";

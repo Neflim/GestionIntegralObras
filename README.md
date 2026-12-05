@@ -69,6 +69,22 @@ En **Personal > Importar desde Excel o PDF**:
 - **PDF**: debe tener texto (no una foto o escaneo), con un trabajador por renglón.
 - Antes de guardar se muestra una vista previa. Los que ya están cargados se omiten y los datos dudosos quedan anotados como `REVISAR` en las observaciones.
 
+## Códigos automáticos
+
+Los asigna el sistema al guardar y no se editan: materiales `MAT-001`, herramientas `HER-001` y obras `OBR-2026-01` (numeradas por año de inicio). Se toma el número más alto usado y se suma uno. Los códigos que ya estaban cargados no cambian.
+
+## Edición y correcciones
+
+- **Materiales, herramientas, obras y usuarios** se editan con el botón **Editar** de cada fila. Un material se da de baja o se reactiva cambiando su estado; la unidad de medida no se puede cambiar si ya tiene movimientos.
+- **Herramientas dañadas**: en la edición se registran como reparadas (vuelven a estar disponibles) o descartadas (se restan del total). Las categorías se crean en **Categorías Herr.**
+- **Asistencia mal cargada**: el administrador y el encargado de personal pueden **Corregir** un registro o marcar varios y **Borrar los marcados**. Siempre pide un motivo, y la auditoría guarda lo que decía antes.
+- **Movimientos de stock** muestra los últimos 30 días; **Ver todo el historial** quita el límite.
+- Al dar de baja a un trabajador que no devolvió herramientas, el sistema avisa.
+
+## Reportes por rol
+
+Administrador y supervisor ven todos. El encargado de personal ve asistencias y personal; el de viandas, los tres de viandas; el de pañol, las entregas de herramientas; el de materiales, bajo stock y movimientos.
+
 ## Uso rápido de Viandas
 
 1. Elegir día y turno y presionar **Iniciar control de viandas**.

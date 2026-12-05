@@ -61,6 +61,11 @@
                 }
                 @foreach (var t in Model.Trabajadores)
                 {
+                    var preguntaBaja = $"Motivo de la baja de {t.NombreCompleto}:";
+                    if (Model.HerramientasSinDevolver.TryGetValue(t.Id, out var sinDevolver))
+                    {
+                        preguntaBaja = $"ATENCIÓN: todavía no devolvió {sinDevolver}.\n\n{preguntaBaja}";
+                    }
                     <tr class="@(t.RequiereRevision ? "table-warning" : "")">
                         <td class="fw-semibold">@t.Legajo</td>
                         <td>
@@ -78,7 +83,7 @@
                                 <a asp-action="Editar" asp-route-id="@t.Id" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>
                                 @if (t.Estado != "Inactivo")
                                 {
-                                    <form asp-action="DarDeBaja" method="post" class="d-inline" data-pedir-motivo="Motivo de la baja de @t.NombreCompleto:">
+                                    <form asp-action="DarDeBaja" method="post" class="d-inline" data-pedir-motivo="@preguntaBaja">
                                         <input type="hidden" name="id" value="@t.Id" />
                                         <input type="hidden" name="motivoBaja" value="" />
                                         <button class="btn btn-outline-danger btn-sm"><i class="bi bi-person-x"></i> Dar de baja</button>

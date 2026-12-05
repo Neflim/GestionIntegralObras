@@ -10,9 +10,10 @@ namespace GestionIntegralObras.Web.Models.Herramientas
         public string CategoriaNombre { get; set; } = string.Empty;
         public int CantidadTotal { get; set; }
         public int CantidadDisponible { get; set; }
-        /// <summary>Unidades devueltas rotas: siguen en el total pero no se pueden prestar.</summary>
-        public int CantidadDanada { get; set; }
-        public int CantidadPrestada => Math.Max(0, CantidadTotal - CantidadDisponible - CantidadDanada);
+        /// <summary>Unidades entregadas que todavía no volvieron.</summary>
+        public int CantidadPrestada { get; set; }
+        /// <summary>Lo que no está disponible ni prestado: unidades rotas, que se pueden reparar o descartar.</summary>
+        public int CantidadDanada => Math.Max(0, CantidadTotal - CantidadDisponible - CantidadPrestada);
         public string Estado { get; set; } = "Operativa";
         public string? Observaciones { get; set; }
         public DateTime FechaCreacion { get; set; }

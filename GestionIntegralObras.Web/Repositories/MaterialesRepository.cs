@@ -1,4 +1,5 @@
 using GestionIntegralObras.Web.Data;
+using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Models.Categorias;
 using GestionIntegralObras.Web.Models.Materiales;
 using GestionIntegralObras.Web.Models.UnidadesMedida;
@@ -26,11 +27,12 @@ namespace GestionIntegralObras.Web.Repositories
                         FROM dbo.Materiales m
                         INNER JOIN dbo.CategoriasMateriales c ON m.CategoriaId = c.Id
                         INNER JOIN dbo.UnidadesMedida u ON m.UnidadMedidaId = u.Id
-                        WHERE m.Estado = 'Activo'
+                        WHERE m.Estado = CASE WHEN @Disponibilidad = 'Inactivos' THEN 'Inactivo' ELSE 'Activo' END
                           AND (@Busqueda IS NULL OR m.Nombre LIKE @Busqueda OR m.Codigo LIKE @Busqueda)
                           AND (@CategoriaId IS NULL OR m.CategoriaId = @CategoriaId)
                           AND (
                                @Disponibilidad IS NULL
+                               OR @Disponibilidad = 'Inactivos'
                                OR (@Disponibilidad = 'StockBajo' AND m.StockActual <= m.StockMinimo)
                                OR (@Disponibilidad = 'SinStock' AND m.StockActual = 0)
                                OR (@Disponibilidad = 'ConStock' AND m.StockActual > 0)
@@ -61,13 +63,21 @@ namespace GestionIntegralObras.Web.Repositories
             return await r.ReadAsync() ? Mapear(r) : null;
         }
 
+        public async Task<string> ProximoCodigoAsync()
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            return await Codigos.LeerSiguienteAsync(conn, null, "dbo.Materiales", "Codigo", Codigos.PrefijoMaterial, 3);
+        }
+
         public async Task<int> CrearAsync(Material m)
         {
             using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            m.Codigo = await Codigos.LeerSiguienteAsync(conn, tx, "dbo.Materiales", "Codigo", Codigos.PrefijoMaterial, 3);
             var sql = @"INSERT INTO dbo.Materiales (Codigo, Nombre, Descripcion, CategoriaId, UnidadMedidaId, StockActual, StockMinimo, Estado, Observaciones)
                         OUTPUT INSERTED.Id
                         VALUES (@Codigo, @Nombre, @Descripcion, @CategoriaId, @UnidadMedidaId, @StockActual, @StockMinimo, 'Activo', @Observaciones)";
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@Codigo", m.Codigo);
             cmd.Parameters.AddWithValue("@Nombre", m.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)m.Descripcion ?? DBNull.Value);
@@ -76,7 +86,9 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@StockActual", m.StockActual);
             cmd.Parameters.AddWithValue("@StockMinimo", m.StockMinimo);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)m.Observaciones ?? DBNull.Value);
-            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            var id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            tx.Commit();
+            return id;
         }
 
         public async Task ActualizarAsync(Material m)
@@ -84,13 +96,13 @@ namespace GestionIntegralObras.Web.Repositories
             // No se permite cambiar el StockActual directamente desde la edición de ficha
             using var conn = await _conexion.AbrirConexionAsync();
             var sql = @"UPDATE dbo.Materiales
-                        SET Codigo = @Codigo, Nombre = @Nombre, Descripcion = @Descripcion,
+                        SET Nombre = @Nombre, Descripcion = @Descripcion,
                             CategoriaId = @CategoriaId, UnidadMedidaId = @UnidadMedidaId,
-                            StockMinimo = @StockMinimo, Observaciones = @Observaciones
+                            StockMinimo = @StockMinimo, Estado = @Estado, Observaciones = @Observaciones
                         WHERE Id = @Id";
             using var cmd = new SqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Id", m.Id);
-            cmd.Parameters.AddWithValue("@Codigo", m.Codigo);
+            cmd.Parameters.AddWithValue("@Estado", m.Estado);
             cmd.Parameters.AddWithValue("@Nombre", m.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)m.Descripcion ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@CategoriaId", m.CategoriaId);
@@ -100,12 +112,12 @@ namespace GestionIntegralObras.Web.Repositories
             await cmd.ExecuteNonQueryAsync();
         }
 
-        public async Task BajaLogicaAsync(int id)
+        public async Task<bool> TieneMovimientosAsync(int materialId)
         {
             using var conn = await _conexion.AbrirConexionAsync();
-            using var cmd = new SqlCommand("UPDATE dbo.Materiales SET Estado = 'Inactivo' WHERE Id = @Id", conn);
-            cmd.Parameters.AddWithValue("@Id", id);
-            await cmd.ExecuteNonQueryAsync();
+            using var cmd = new SqlCommand("SELECT COUNT(*) FROM dbo.MovimientosMateriales WHERE MaterialId = @Id", conn);
+            cmd.Parameters.AddWithValue("@Id", materialId);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0;
         }
 
         public async Task<List<CategoriaMaterial>> ObtenerCategoriasAsync(bool soloActivas = false)

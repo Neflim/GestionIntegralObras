@@ -1,0 +1,68 @@
+@model GestionIntegralObras.Web.ViewModels.Herramientas.HerramientaFormViewModel
+@{
+    ViewData["Title"] = $"Editar Herramienta {Model.Codigo}";
+    var actual = Model.Actual!;
+}
+<div class="card card-modern p-4 mb-3">
+    <div class="row text-center g-2">
+        <div class="col-6 col-md-3"><div class="text-muted small">Total</div><div class="fs-4 fw-bold">@actual.CantidadTotal</div></div>
+        <div class="col-6 col-md-3"><div class="text-muted small">Disponibles</div><div class="fs-4 fw-bold text-success">@actual.CantidadDisponible</div></div>
+        <div class="col-6 col-md-3"><div class="text-muted small">Prestadas</div><div class="fs-4 fw-bold text-warning">@actual.CantidadPrestada</div></div>
+        <div class="col-6 col-md-3"><div class="text-muted small">Dañadas</div><div class="fs-4 fw-bold text-danger">@actual.CantidadDanada</div></div>
+    </div>
+</div>
+<div class="card card-modern p-4 mb-3">
+    <form asp-action="Editar" method="post" class="row g-3">
+        <div asp-validation-summary="All" class="text-danger small"></div>
+        <input type="hidden" asp-for="Id" />
+        <div class="col-md-3">
+            <label class="form-label">Código</label>
+            <input class="form-control" value="@Model.Codigo" disabled />
+        </div>
+        <div class="col-md-9"><label asp-for="Nombre" class="form-label">Nombre</label><input asp-for="Nombre" class="form-control" required maxlength="120" /></div>
+        <div class="col-md-4">
+            <label asp-for="CategoriaId" class="form-label">Categoría</label>
+            <select asp-for="CategoriaId" class="form-select" required>
+                @foreach (var c in Model.Categorias) { <option value="@c.Id">@c.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="CantidadTotal" class="form-label">Cantidad Total</label>
+            <input asp-for="CantidadTotal" type="number" min="0" max="10000" class="form-control" required />
+            <div class="form-text">Si la subís, las nuevas quedan disponibles.</div>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Estado" class="form-label">Estado</label>
+            <select asp-for="Estado" class="form-select">
+                <option value="Operativa">Operativa</option>
+                <option value="Mantenimiento">En mantenimiento (no se puede entregar)</option>
+                <option value="Baja">Dada de baja</option>
+            </select>
+        </div>
+        <div class="col-12"><label asp-for="Descripcion" class="form-label">Descripción</label><input asp-for="Descripcion" class="form-control" maxlength="400" /></div>
+        <div class="col-12"><label asp-for="Observaciones" class="form-label">Observaciones</label><textarea asp-for="Observaciones" class="form-control" rows="2" maxlength="500"></textarea></div>
+        <div class="col-12"><button class="btn btn-primary">Guardar cambios</button> <a asp-action="Index" class="btn btn-outline-secondary">Volver</a></div>
+    </form>
+</div>
+@if (actual.CantidadDanada > 0)
+{
+    <div class="card card-modern p-4" id="danadas">
+        <h5 class="mb-2"><i class="bi bi-wrench"></i> Unidades dañadas: @actual.CantidadDanada</h5>
+        <p class="text-muted small">Indicá qué pasó con las unidades que estaban rotas.</p>
+        <form asp-action="Reparar" method="post" class="row g-2 align-items-end" data-confirmar="¿Confirmás el cambio en las unidades dañadas?">
+            <input type="hidden" name="id" value="@actual.Id" />
+            <div class="col-md-2">
+                <label class="form-label" for="cantidadDanadas">Cantidad</label>
+                <input id="cantidadDanadas" name="cantidad" type="number" min="1" max="@actual.CantidadDanada" value="@actual.CantidadDanada" class="form-control" required />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="destinoDanadas">Qué pasó</label>
+                <select id="destinoDanadas" name="descartar" class="form-select">
+                    <option value="false">Volvieron reparadas (quedan disponibles)</option>
+                    <option value="true">Se descartan (se restan del total)</option>
+                </select>
+            </div>
+            <div class="col-md-4"><button class="btn btn-outline-primary w-100">Registrar</button></div>
+        </form>
+    </div>
+}

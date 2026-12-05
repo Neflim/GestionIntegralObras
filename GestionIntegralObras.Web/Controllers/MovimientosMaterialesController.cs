@@ -10,6 +10,8 @@ namespace GestionIntegralObras.Web.Controllers
     [Authorize(Roles = "Administrador,Responsable de materiales,Supervisor")]
     public class MovimientosMaterialesController : BaseController
     {
+        private const int DiasRecientes = 30;
+
         private readonly IMaterialesService _matService;
         private readonly IPersonalService _personalService;
         private readonly IObrasService _obrasService;
@@ -23,8 +25,13 @@ namespace GestionIntegralObras.Web.Controllers
 
         public async Task<IActionResult> Index(DateTime? fechaDesde, DateTime? fechaHasta, int? materialId, int? obraId, string? tipoMovimiento)
         {
+            // Al entrar se muestran solo los últimos días; con las fechas en blanco, todo el historial
+            var soloRecientes = !Request.Query.ContainsKey("fechaDesde") && !Request.Query.ContainsKey("fechaHasta");
+            if (soloRecientes) fechaDesde = DateTime.Today.AddDays(-DiasRecientes);
+
             var vm = new MovimientosListadoViewModel
             {
+                SoloRecientes = soloRecientes,
                 FechaDesde = fechaDesde,
                 FechaHasta = fechaHasta,
                 MaterialId = materialId,
@@ -66,9 +73,9 @@ namespace GestionIntegralObras.Web.Controllers
             {
                 await _matService.RegistrarMovimientoAsync(new MovimientoMaterial
                 {
-                    MaterialId = vm.MaterialId,
+                    MaterialId = vm.MaterialId!.Value,
                     TipoMovimiento = vm.TipoMovimiento,
-                    Cantidad = vm.Cantidad,
+                    Cantidad = vm.Cantidad!.Value,
                     TrabajadorId = vm.TrabajadorId,
                     ObraId = vm.ObraId,
                     Proveedor = vm.Proveedor,

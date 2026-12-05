@@ -1,4 +1,5 @@
 using GestionIntegralObras.Web.Data;
+using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Models.Herramientas;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
@@ -11,10 +12,9 @@ namespace GestionIntegralObras.Web.Repositories
 
         private const string SelectHerramienta = @"SELECT h.Id, h.Codigo, h.Nombre, h.Descripcion, h.CategoriaId, c.Nombre,
                                h.CantidadTotal, h.CantidadDisponible, h.Estado, h.Observaciones, h.FechaCreacion,
-                               ISNULL((SELECT SUM(d.CantidadDevuelta)
-                                       FROM dbo.DevolucionesHerramientas d
-                                       INNER JOIN dbo.EntregasHerramientas eh ON eh.Id = d.EntregaHerramientaId
-                                       WHERE eh.HerramientaId = h.Id AND d.EstadoDevolucion = 'Danada'), 0)
+                               ISNULL((SELECT SUM(eh.Cantidad - eh.CantidadDevuelta)
+                                       FROM dbo.EntregasHerramientas eh
+                                       WHERE eh.HerramientaId = h.Id), 0)
                         FROM dbo.Herramientas h
                         INNER JOIN dbo.CategoriasHerramientas c ON h.CategoriaId = c.Id";
 
@@ -50,13 +50,21 @@ namespace GestionIntegralObras.Web.Repositories
             return await r.ReadAsync() ? MapearHerramienta(r) : null;
         }
 
+        public async Task<string> ProximoCodigoAsync()
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            return await Codigos.LeerSiguienteAsync(conn, null, "dbo.Herramientas", "Codigo", Codigos.PrefijoHerramienta, 3);
+        }
+
         public async Task<int> CrearAsync(Herramienta h)
         {
             using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            h.Codigo = await Codigos.LeerSiguienteAsync(conn, tx, "dbo.Herramientas", "Codigo", Codigos.PrefijoHerramienta, 3);
             var sql = @"INSERT INTO dbo.Herramientas (Codigo, Nombre, Descripcion, CategoriaId, CantidadTotal, CantidadDisponible, Estado, Observaciones)
                         OUTPUT INSERTED.Id
                         VALUES (@Codigo, @Nombre, @Descripcion, @CategoriaId, @CantidadTotal, @CantidadDisponible, @Estado, @Observaciones)";
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@Codigo", h.Codigo);
             cmd.Parameters.AddWithValue("@Nombre", h.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)h.Descripcion ?? DBNull.Value);
@@ -65,35 +73,80 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@CantidadDisponible", h.CantidadDisponible);
             cmd.Parameters.AddWithValue("@Estado", h.Estado);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)h.Observaciones ?? DBNull.Value);
-            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            var id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            tx.Commit();
+            return id;
         }
 
+        /// <summary>Si cambia el total, la diferencia se suma o se resta de las disponibles.</summary>
         public async Task ActualizarAsync(Herramienta h)
         {
             using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            var (total, disponible, prestadas) = await LeerCantidadesAsync(conn, tx, h.Id);
+            var nuevaDisponible = disponible + (h.CantidadTotal - total);
+            if (nuevaDisponible < 0)
+                throw new InvalidOperationException($"No se puede bajar el total a {h.CantidadTotal}: hay {prestadas} prestada(s) y {Math.Max(0, total - disponible - prestadas)} dañada(s). El mínimo es {total - disponible}.");
+
             var sql = @"UPDATE dbo.Herramientas
-                        SET Codigo = @Codigo, Nombre = @Nombre, Descripcion = @Descripcion, CategoriaId = @CategoriaId,
+                        SET Nombre = @Nombre, Descripcion = @Descripcion, CategoriaId = @CategoriaId,
                             CantidadTotal = @CantidadTotal, CantidadDisponible = @CantidadDisponible,
                             Estado = @Estado, Observaciones = @Observaciones
                         WHERE Id = @Id";
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@Id", h.Id);
-            cmd.Parameters.AddWithValue("@Codigo", h.Codigo);
             cmd.Parameters.AddWithValue("@Nombre", h.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)h.Descripcion ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@CategoriaId", h.CategoriaId);
             cmd.Parameters.AddWithValue("@CantidadTotal", h.CantidadTotal);
-            cmd.Parameters.AddWithValue("@CantidadDisponible", h.CantidadDisponible);
+            cmd.Parameters.AddWithValue("@CantidadDisponible", nuevaDisponible);
             cmd.Parameters.AddWithValue("@Estado", h.Estado);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)h.Observaciones ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
+            tx.Commit();
         }
 
-        public async Task<List<CategoriaHerramienta>> ObtenerCategoriasAsync()
+        /// <summary>Unidades dañadas que vuelven a estar disponibles o que se descartan (se restan del total).</summary>
+        public async Task RegistrarReparacionAsync(int id, int cantidad, bool descartar)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            var (total, disponible, prestadas) = await LeerCantidadesAsync(conn, tx, id);
+            var danadas = Math.Max(0, total - disponible - prestadas);
+            if (cantidad > danadas)
+                throw new InvalidOperationException($"Solo hay {danadas} unidad(es) dañada(s).");
+
+            var sql = descartar
+                ? "UPDATE dbo.Herramientas SET CantidadTotal = CantidadTotal - @Cantidad WHERE Id = @Id"
+                : "UPDATE dbo.Herramientas SET CantidadDisponible = CantidadDisponible + @Cantidad WHERE Id = @Id";
+            using var cmd = new SqlCommand(sql, conn, tx);
+            cmd.Parameters.AddWithValue("@Cantidad", cantidad);
+            cmd.Parameters.AddWithValue("@Id", id);
+            await cmd.ExecuteNonQueryAsync();
+            tx.Commit();
+        }
+
+        /// <summary>Lee las cantidades dejando bloqueada la herramienta hasta que termine la operación.</summary>
+        private static async Task<(int Total, int Disponible, int Prestadas)> LeerCantidadesAsync(SqlConnection conn, SqlTransaction tx, int id)
+        {
+            var sql = @"SELECT h.CantidadTotal, h.CantidadDisponible,
+                               ISNULL((SELECT SUM(eh.Cantidad - eh.CantidadDevuelta) FROM dbo.EntregasHerramientas eh WHERE eh.HerramientaId = h.Id), 0)
+                        FROM dbo.Herramientas h WITH (UPDLOCK)
+                        WHERE h.Id = @Id";
+            using var cmd = new SqlCommand(sql, conn, tx);
+            cmd.Parameters.AddWithValue("@Id", id);
+            using var r = await cmd.ExecuteReaderAsync();
+            if (!await r.ReadAsync()) throw new InvalidOperationException("La herramienta no existe.");
+            return (r.GetInt32(0), r.GetInt32(1), r.GetInt32(2));
+        }
+
+        public async Task<List<CategoriaHerramienta>> ObtenerCategoriasAsync(bool soloActivas = false)
         {
             var lista = new List<CategoriaHerramienta>();
             using var conn = await _conexion.AbrirConexionAsync();
-            using var cmd = new SqlCommand("SELECT Id, Nombre, Descripcion, Activa FROM dbo.CategoriasHerramientas ORDER BY Nombre", conn);
+            var sql = "SELECT Id, Nombre, Descripcion, Activa FROM dbo.CategoriasHerramientas WHERE (@SoloActivas = 0 OR Activa = 1) ORDER BY Nombre";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@SoloActivas", soloActivas ? 1 : 0);
             using var r = await cmd.ExecuteReaderAsync();
             while (await r.ReadAsync())
             {
@@ -116,6 +169,15 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@Nombre", c.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)c.Descripcion ?? DBNull.Value);
             return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+
+        public async Task CambiarEstadoCategoriaAsync(int id, bool activa)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var cmd = new SqlCommand("UPDATE dbo.CategoriasHerramientas SET Activa = @Activa WHERE Id = @Id", conn);
+            cmd.Parameters.AddWithValue("@Id", id);
+            cmd.Parameters.AddWithValue("@Activa", activa);
+            await cmd.ExecuteNonQueryAsync();
         }
 
         public async Task<List<EntregaHerramienta>> ObtenerEntregasAsync(string? estado = null, int? obraId = null)
@@ -167,12 +229,19 @@ namespace GestionIntegralObras.Web.Repositories
             try
             {
                 // 1. Verificar disponibilidad con bloqueo UPDLOCK
-                var checkSql = "SELECT CantidadDisponible FROM dbo.Herramientas WITH (UPDLOCK) WHERE Id = @HerramientaId";
+                var checkSql = "SELECT CantidadDisponible, Estado FROM dbo.Herramientas WITH (UPDLOCK) WHERE Id = @HerramientaId";
                 using var checkCmd = new SqlCommand(checkSql, conn, tx);
                 checkCmd.Parameters.AddWithValue("@HerramientaId", e.HerramientaId);
-                var disponibleObj = await checkCmd.ExecuteScalarAsync();
-                if (disponibleObj == null) throw new InvalidOperationException("La herramienta no existe.");
-                int disponible = Convert.ToInt32(disponibleObj);
+                int disponible;
+                string estado;
+                using (var r = await checkCmd.ExecuteReaderAsync())
+                {
+                    if (!await r.ReadAsync()) throw new InvalidOperationException("La herramienta no existe.");
+                    disponible = r.GetInt32(0);
+                    estado = r.GetString(1);
+                }
+                if (estado != "Operativa")
+                    throw new InvalidOperationException(estado == "Baja" ? "La herramienta está dada de baja." : "La herramienta está en mantenimiento.");
                 if (e.Cantidad > disponible)
                     throw new InvalidOperationException($"Stock insuficiente. Disponible: {disponible}.");
 
@@ -304,7 +373,7 @@ namespace GestionIntegralObras.Web.Repositories
             Estado = r.GetString(8),
             Observaciones = r.IsDBNull(9) ? null : r.GetString(9),
             FechaCreacion = r.GetDateTime(10),
-            CantidadDanada = r.GetInt32(11)
+            CantidadPrestada = r.GetInt32(11)
         };
 
         private static EntregaHerramienta MapearEntrega(SqlDataReader r) => new()

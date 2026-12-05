@@ -5,6 +5,7 @@
     var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Encargado de pañol");
     var categorias = (List<CategoriaHerramienta>)ViewBag.Categorias;
     var categoriaElegida = (int?)ViewBag.CategoriaId;
+    var columnas = puedeEditar ? 9 : 8;
 }
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
     <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2">
@@ -26,12 +27,12 @@
 </div>
 <div class="card card-modern">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
-            <thead class="table-light"><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Total</th><th>Disponibles</th><th>Prestadas</th><th>Dañadas</th><th>Estado</th></tr></thead>
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Total</th><th>Disponibles</th><th>Prestadas</th><th>Dañadas</th><th>Estado</th>@if (puedeEditar) { <th>Acciones</th> }</tr></thead>
             <tbody>
                 @if (!Model.Any())
                 {
-                    <tr><td colspan="8" class="text-center text-muted py-3">No hay herramientas para esta búsqueda.</td></tr>
+                    <tr><td colspan="@columnas" class="text-center text-muted py-3">No hay herramientas para esta búsqueda.</td></tr>
                 }
                 @foreach (var h in Model)
                 {
@@ -42,8 +43,25 @@
                         <td>@h.CantidadTotal</td>
                         <td class="text-success fw-bold">@h.CantidadDisponible</td>
                         <td class="text-warning fw-bold">@h.CantidadPrestada</td>
-                        <td class="text-danger fw-bold">@h.CantidadDanada</td>
-                        <td><span class="badge bg-info text-dark">@h.Estado</span></td>
+                        <td class="text-danger fw-bold">
+                            @if (puedeEditar && h.CantidadDanada > 0)
+                            {
+                                <a asp-action="Editar" asp-route-id="@h.Id" asp-fragment="danadas" class="link-danger" title="Reparar o descartar">@h.CantidadDanada</a>
+                            }
+                            else
+                            {
+                                @h.CantidadDanada
+                            }
+                        </td>
+                        <td>
+                            @if (h.Estado == "Operativa") { <span class="badge bg-success">Operativa</span> }
+                            else if (h.Estado == "Mantenimiento") { <span class="badge bg-warning text-dark">En mantenimiento</span> }
+                            else { <span class="badge bg-secondary">Dada de baja</span> }
+                        </td>
+                        @if (puedeEditar)
+                        {
+                            <td><a asp-action="Editar" asp-route-id="@h.Id" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a></td>
+                        }
                     </tr>
                 }
             </tbody>

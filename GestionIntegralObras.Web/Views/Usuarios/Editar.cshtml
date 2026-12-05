@@ -1,0 +1,32 @@
+@model GestionIntegralObras.Web.ViewModels.Usuarios.UsuarioEditarViewModel
+@{ ViewData["Title"] = $"Editar Usuario {Model.NombreUsuario}"; }
+<div class="card card-modern p-4">
+    <form asp-action="Editar" method="post" class="row g-3">
+        <div asp-validation-summary="All" class="text-danger small"></div>
+        <input type="hidden" asp-for="Id" />
+        <div class="col-md-6">
+            <label class="form-label">Usuario</label>
+            <input class="form-control" value="@Model.NombreUsuario" disabled />
+            <div class="form-text">El nombre de usuario no se cambia.</div>
+        </div>
+        <div class="col-md-6"><label asp-for="NombreCompleto" class="form-label">Nombre completo</label><input asp-for="NombreCompleto" class="form-control" required maxlength="120" /></div>
+        <div class="col-md-6"><label asp-for="Email" class="form-label">Email</label><input asp-for="Email" type="email" class="form-control" required maxlength="120" /></div>
+        <div class="col-md-6">
+            <label asp-for="RolId" class="form-label">Rol</label>
+            @if (Model.EsPropio)
+            {
+                <input type="hidden" asp-for="RolId" />
+                <input class="form-control" value="@(Model.Roles.FirstOrDefault(r => r.Id == Model.RolId)?.Nombre)" disabled />
+                <div class="form-text">No podés cambiar tu propio rol.</div>
+            }
+            else
+            {
+                <select asp-for="RolId" class="form-select" required>
+                    @foreach (var r in Model.Roles) { <option value="@r.Id">@r.Nombre</option> }
+                </select>
+                <div class="form-text">Si le cambiás el rol, va a tener que volver a iniciar sesión.</div>
+            }
+        </div>
+        <div class="col-12"><button class="btn btn-primary">Guardar cambios</button> <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
+    </form>
+</div>

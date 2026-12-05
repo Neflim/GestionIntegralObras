@@ -18,6 +18,8 @@ namespace GestionIntegralObras.Web.ViewModels.Obras
         public string MaterialCodigo { get; set; } = string.Empty;
         public string MaterialNombre { get; set; } = string.Empty;
         public string Unidad { get; set; } = string.Empty;
-        public decimal TotalConsumido { get; set; }
+        public decimal Salida { get; set; }
+        public decimal Devuelto { get; set; }
+        public decimal TotalConsumido => Salida - Devuelto;
     }
 }

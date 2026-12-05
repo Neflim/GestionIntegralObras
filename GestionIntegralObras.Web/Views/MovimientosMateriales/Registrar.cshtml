@@ -2,7 +2,7 @@
 @{ ViewData["Title"] = $"Registrar Movimiento ({Model.TipoMovimiento})"; }
 <div class="card card-modern p-4">
     <form asp-action="Registrar" method="post" class="row g-3">
-        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div asp-validation-summary="All" class="text-danger small"></div>
         <div class="col-md-4">
             <label asp-for="TipoMovimiento" class="form-label">Tipo de Movimiento</label>
             <select asp-for="TipoMovimiento" class="form-select">
@@ -15,17 +15,19 @@
         </div>
         <div class="col-md-5">
             <label asp-for="MaterialId" class="form-label">Material</label>
-            <select asp-for="MaterialId" class="form-select">
-                @foreach (var m in Model.Materiales) { <option value="@m.Id">@m.Codigo - @m.Nombre (Stock: @m.StockActual @m.UnidadMedidaAbreviatura)</option> }
+            <select asp-for="MaterialId" class="form-select" required>
+                <option value="">Elegir...</option>
+                @foreach (var m in Model.Materiales) { <option value="@m.Id">@m.Codigo - @m.Nombre (Stock: @m.StockActual.Cantidad() @m.UnidadMedidaAbreviatura)</option> }
             </select>
         </div>
-        <div class="col-md-3"><label asp-for="Cantidad" class="form-label">Cantidad</label><input asp-for="Cantidad" type="number" step="0.001" class="form-control" /></div>
+        <div class="col-md-3"><label asp-for="Cantidad" class="form-label">Cantidad</label><input asp-for="Cantidad" type="number" step="0.001" min="0.001" class="form-control" required /></div>
         <div class="col-md-6">
-            <label asp-for="ObraId" class="form-label">Obra de Destino (Opcional)</label>
+            <label asp-for="ObraId" class="form-label">Obra (Opcional)</label>
             <select asp-for="ObraId" class="form-select">
                 <option value="">Depósito General</option>
                 @foreach (var o in Model.Obras) { <option value="@o.Id">@o.CodigoObra - @o.Nombre</option> }
             </select>
+            <div class="form-text">En una salida, a qué obra va. En una devolución, de qué obra vuelve (así se descuenta de su consumo).</div>
         </div>
         <div class="col-md-6">
             <label asp-for="TrabajadorId" class="form-label">Trabajador Receptor (Opcional)</label>
@@ -34,10 +36,10 @@
                 @foreach (var t in Model.Trabajadores) { <option value="@t.Id">@t.Legajo - @t.NombreCompleto</option> }
             </select>
         </div>
-        <div class="col-md-6"><label asp-for="Proveedor" class="form-label">Proveedor (Ingresos)</label><input asp-for="Proveedor" class="form-control" /></div>
-        <div class="col-md-6"><label asp-for="NumeroRemito" class="form-label">N° Remito (Ingresos)</label><input asp-for="NumeroRemito" class="form-control" /></div>
-        <div class="col-12"><label asp-for="MotivoAjuste" class="form-label">Motivo de Ajuste (Obligatorio en ajustes)</label><input asp-for="MotivoAjuste" class="form-control" /></div>
-        <div class="col-12"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control" rows="2"></textarea></div>
+        <div class="col-md-6"><label asp-for="Proveedor" class="form-label">Proveedor (Ingresos)</label><input asp-for="Proveedor" class="form-control" maxlength="150" /></div>
+        <div class="col-md-6"><label asp-for="NumeroRemito" class="form-label">N° Remito (Ingresos)</label><input asp-for="NumeroRemito" class="form-control" maxlength="60" /></div>
+        <div class="col-12"><label asp-for="MotivoAjuste" class="form-label">Motivo de Ajuste (Obligatorio en ajustes)</label><input asp-for="MotivoAjuste" class="form-control" maxlength="300" /></div>
+        <div class="col-12"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control" rows="2" maxlength="500"></textarea></div>
         <div class="col-12"><button class="btn btn-primary">Confirmar Movimiento</button> <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
     </form>
 </div>

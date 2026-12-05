@@ -20,6 +20,7 @@
         <div class="col-md-2"><input name="password" type="password" minlength="8" autocomplete="new-password" class="form-control form-control-sm" placeholder="Contraseña (mín. 8)" required /></div>
         <div class="col-md-2">
             <select name="rolId" class="form-select form-select-sm" required>
+                <option value="">Elegir rol...</option>
                 @foreach (var r in (List<GestionIntegralObras.Web.Models.Usuarios.Rol>)ViewBag.Roles)
                 {
                     <option value="@r.Id">@r.Nombre</option>
@@ -32,7 +33,7 @@
 <div class="card card-modern">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th>Nombre</th><th>Usuario</th><th>Email</th><th>Rol</th><th>Estado</th><th>Último Acceso</th><th>Nueva contraseña</th><th>Acceso</th></tr></thead>
+            <thead class="table-light"><tr><th>Nombre</th><th>Usuario</th><th>Email</th><th>Rol</th><th>Estado</th><th>Último Acceso</th><th>Nueva contraseña</th><th>Acciones</th></tr></thead>
             <tbody>
                 @foreach (var u in Model)
                 {
@@ -61,10 +62,11 @@
                                 </form>
                             }
                         </td>
-                        <td>
+                        <td class="text-nowrap">
+                            <a asp-action="Editar" asp-route-id="@u.Id" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>
                             @if (!soyYo)
                             {
-                                <form asp-action="CambiarEstado" method="post" data-confirmar="¿Seguro que querés @(u.Activo ? "desactivar" : "activar") a @u.NombreUsuario?">
+                                <form asp-action="CambiarEstado" method="post" class="d-inline" data-confirmar="¿Seguro que querés @(u.Activo ? "desactivar" : "activar") a @u.NombreUsuario?">
                                     <input type="hidden" name="id" value="@u.Id" />
                                     <input type="hidden" name="activo" value="@(u.Activo ? "false" : "true")" />
                                     <button class="btn btn-sm @(u.Activo ? "btn-outline-danger" : "btn-outline-success")">@(u.Activo ? "Desactivar" : "Activar")</button>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using ClosedXML.Excel;
+using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using GestionIntegralObras.Web.Services.Interfaces;
 using GestionIntegralObras.Web.ViewModels.Reportes;
@@ -117,14 +118,14 @@ namespace GestionIntegralObras.Web.Services
                     filtro.Columnas = new() { "Código", "Material", "Categoría", "Stock Actual", "Stock Mínimo", "Unidad" };
                     var mats = await _materialesRepo.ObtenerTodosAsync(disponibilidad: "StockBajo");
                     foreach (var m in mats)
-                        filtro.Filas.Add(new() { m.Codigo, m.Nombre, m.CategoriaNombre, m.StockActual.ToString("N2"), m.StockMinimo.ToString("N2"), m.UnidadMedidaAbreviatura });
+                        filtro.Filas.Add(new() { m.Codigo, m.Nombre, m.CategoriaNombre, m.StockActual.Cantidad(), m.StockMinimo.Cantidad(), m.UnidadMedidaAbreviatura });
                     break;
 
                 case "MovimientosMateriales":
                     filtro.Columnas = new() { "Fecha", "Tipo", "Material", "Cant.", "Stock Ant.", "Stock Res.", "Obra", "Responsable" };
                     var movs = await _movimientosRepo.ObtenerHistorialAsync(filtro.FechaDesde, filtro.FechaHasta, filtro.MaterialId, filtro.ObraId);
                     foreach (var m in movs)
-                        filtro.Filas.Add(new() { m.FechaHora.ToString("dd/MM/yyyy HH:mm"), m.TipoMovimiento, m.MaterialNombre, $"{m.Cantidad:N2} {m.UnidadAbreviatura}", m.StockAnterior.ToString("N2"), m.StockResultante.ToString("N2"), m.ObraNombre ?? "-", m.UsuarioResponsableNombre });
+                        filtro.Filas.Add(new() { m.FechaHora.ToString("dd/MM/yyyy HH:mm"), m.TipoMovimiento, m.MaterialNombre, $"{m.Cantidad.Cantidad()} {m.UnidadAbreviatura}", m.StockAnterior.Cantidad(), m.StockResultante.Cantidad(), m.ObraNombre ?? "-", m.UsuarioResponsableNombre });
                     break;
             }
 

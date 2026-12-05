@@ -30,17 +30,22 @@ namespace GestionIntegralObras.Web.Services.Interfaces
         Task RegistrarEntradaAsync(int trabajadorId, DateTime fecha, TimeSpan? horaEntrada, string estado, int usuarioId, string? observaciones);
         Task<int> RegistrarPresentesFaltantesAsync(DateTime fecha, TimeSpan horaEntrada, int usuarioId);
         Task RegistrarSalidaAsync(int asistenciaId, TimeSpan horaSalida, int usuarioId, string? observaciones);
-        Task ModificarAsistenciaAsync(Asistencia asistencia, int usuarioId, string motivoModificacion);
+        Task<Asistencia?> ObtenerAsync(int id);
+        Task ModificarAsync(int id, string estado, TimeSpan? horaEntrada, TimeSpan? horaSalida, string? observaciones, int usuarioId, string motivo);
+        Task<int> EliminarAsync(List<int> ids, int usuarioId, string motivo);
     }
 
     public interface IPanolService
     {
         Task<List<Herramienta>> ListarHerramientasAsync(string? busqueda = null, int? categoriaId = null);
         Task<Herramienta?> ObtenerHerramientaAsync(int id);
+        Task<string> ProximoCodigoAsync();
         Task<int> CrearHerramientaAsync(Herramienta h, int usuarioId);
         Task ActualizarHerramientaAsync(Herramienta h, int usuarioId);
-        Task<List<CategoriaHerramienta>> ListarCategoriasAsync();
+        Task RegistrarReparacionAsync(int id, int cantidad, bool descartar, int usuarioId);
+        Task<List<CategoriaHerramienta>> ListarCategoriasAsync(bool soloActivas = false);
         Task<int> CrearCategoriaAsync(CategoriaHerramienta c);
+        Task CambiarEstadoCategoriaAsync(int id, bool activa);
         Task<List<EntregaHerramienta>> ListarEntregasAsync(string? estado = null, int? obraId = null);
         Task<EntregaHerramienta?> ObtenerEntregaAsync(int id);
         Task<int> RegistrarEntregaAsync(EntregaHerramienta e);
@@ -51,9 +56,10 @@ namespace GestionIntegralObras.Web.Services.Interfaces
     {
         Task<List<Material>> ListarMaterialesAsync(string? busqueda = null, int? categoriaId = null, string? disponibilidad = null);
         Task<Material?> ObtenerMaterialAsync(int id);
+        Task<string> ProximoCodigoAsync();
         Task<int> CrearMaterialAsync(Material m, int usuarioId);
         Task ActualizarMaterialAsync(Material m, int usuarioId);
-        Task BajaLogicaMaterialAsync(int id, int usuarioId);
+        Task<bool> TieneMovimientosAsync(int materialId);
         Task<List<CategoriaMaterial>> ListarCategoriasAsync(bool soloActivas = false);
         Task<int> CrearCategoriaAsync(CategoriaMaterial c);
         Task ActualizarCategoriaAsync(CategoriaMaterial c);
@@ -68,6 +74,7 @@ namespace GestionIntegralObras.Web.Services.Interfaces
         Task<List<Obra>> ListarAsync(string? estado = null);
         Task<Obra?> ObtenerPorIdAsync(int id);
         Task<ObraDetalleViewModel?> ObtenerDetalleCompletoAsync(int id);
+        Task<string> ProximoCodigoAsync(DateTime fechaInicio);
         Task<int> CrearAsync(Obra obra, int usuarioId);
         Task ActualizarAsync(Obra obra, int usuarioId);
         Task FinalizarAsync(int id, DateTime fechaFinalizacion, int usuarioId);

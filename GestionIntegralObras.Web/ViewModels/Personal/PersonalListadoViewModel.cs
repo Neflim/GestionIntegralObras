@@ -11,5 +11,7 @@ namespace GestionIntegralObras.Web.ViewModels.Personal
         public List<Trabajador> Trabajadores { get; set; } = new();
         public List<string> Sectores { get; set; } = new();
         public List<string> Puestos { get; set; } = new();
+        /// <summary>Por trabajador, las herramientas que todavía no devolvió.</summary>
+        public Dictionary<int, string> HerramientasSinDevolver { get; set; } = new();
     }
 }

@@ -49,6 +49,13 @@
             <a asp-action="Index" class="btn btn-link btn-sm">Limpiar</a>
         </div>
     </form>
+    @if (Model.SoloRecientes)
+    {
+        <div class="small text-muted mt-2">
+            Se muestran los movimientos desde el @(Model.FechaDesde?.ToString("dd/MM/yyyy")).
+            <a href="@Url.Action("Index")?fechaDesde=">Ver todo el historial</a>
+        </div>
+    }
 </div>
 <div class="card card-modern">
     <div class="table-responsive">
@@ -65,9 +72,9 @@
                         <td>@m.FechaHora.ToString("dd/MM/yyyy HH:mm")</td>
                         <td><span class="badge @(m.TipoMovimiento == "Ingreso" ? "bg-success" : m.TipoMovimiento == "Salida" ? "bg-warning text-dark" : "bg-secondary")">@m.TipoMovimiento</span></td>
                         <td>@m.MaterialNombre</td>
-                        <td class="fw-bold">@m.Cantidad.ToString("N2") @m.UnidadAbreviatura</td>
-                        <td>@m.StockAnterior.ToString("N2")</td>
-                        <td>@m.StockResultante.ToString("N2")</td>
+                        <td class="fw-bold">@m.Cantidad.Cantidad() @m.UnidadAbreviatura</td>
+                        <td>@m.StockAnterior.Cantidad()</td>
+                        <td>@m.StockResultante.Cantidad()</td>
                         <td>@m.ObraNombre</td>
                         <td>@m.TrabajadorNombre</td>
                         <td>@m.UsuarioResponsableNombre</td>

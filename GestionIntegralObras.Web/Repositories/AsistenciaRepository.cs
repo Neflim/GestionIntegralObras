@@ -143,6 +143,14 @@ namespace GestionIntegralObras.Web.Repositories
             await cmd.ExecuteNonQueryAsync();
         }
 
+        public async Task EliminarAsync(int id)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var cmd = new SqlCommand("DELETE FROM dbo.Asistencias WHERE Id = @Id", conn);
+            cmd.Parameters.AddWithValue("@Id", id);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
         public async Task RegistrarAuditoriaAsync(int usuarioId, string modulo, string accion, string entidad, int? entidadId, string detalle)
         {
             using var conn = await _conexion.AbrirConexionAsync();

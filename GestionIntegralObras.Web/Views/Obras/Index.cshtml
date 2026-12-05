@@ -3,7 +3,7 @@
     ViewData["Title"] = "Gestión de Obras";
     var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Supervisor");
     var filtro = (string?)ViewBag.EstadoFiltro ?? "";
-    var filtros = new[] { ("", "Todas"), ("Activa", "Activas"), ("Pausada", "Pausadas"), ("Finalizada", "Finalizadas") };
+    var filtros = new[] { ("", "Todas"), ("Activa", "Activas"), ("Pausada", "Pausadas"), ("Finalizada", "Finalizadas"), ("Cancelada", "Canceladas") };
 }
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
     <div class="btn-group btn-group-sm">
@@ -28,16 +28,21 @@
                 }
                 @foreach (var o in Model)
                 {
+                    var color = o.Estado == "Activa" ? "bg-success" : o.Estado == "Pausada" ? "bg-warning text-dark" : o.Estado == "Cancelada" ? "bg-danger" : "bg-secondary";
                     <tr>
                         <td class="fw-semibold">@o.CodigoObra</td>
                         <td>@o.Nombre</td>
                         <td>@o.Direccion</td>
                         <td>@o.Responsable</td>
                         <td>@o.FechaInicio.ToString("dd/MM/yyyy")</td>
-                        <td><span class="badge @(o.Estado == "Activa" ? "bg-success" : "bg-secondary")">@o.Estado</span></td>
+                        <td><span class="badge @color">@o.Estado</span></td>
                         <td>
                             <a asp-action="Detalle" asp-route-id="@o.Id" class="btn btn-outline-primary btn-sm">Ver detalle</a>
-                            @if (puedeEditar && o.Estado == "Activa")
+                            @if (puedeEditar)
+                            {
+                                <a asp-action="Editar" asp-route-id="@o.Id" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>
+                            }
+                            @if (puedeEditar && (o.Estado == "Activa" || o.Estado == "Pausada"))
                             {
                                 <form asp-action="Finalizar" method="post" class="d-inline" data-confirmar="¿Finalizar la obra @o.Nombre?">
                                     <input type="hidden" name="id" value="@o.Id" />

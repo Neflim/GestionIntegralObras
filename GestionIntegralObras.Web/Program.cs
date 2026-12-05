@@ -10,7 +10,15 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 var builder = WebApplication.CreateBuilder(args);
 
 // MVC
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // Los avisos de datos vacíos o mal escritos salen en español
+    var mensajes = options.ModelBindingMessageProvider;
+    mensajes.SetValueMustNotBeNullAccessor(_ => "Falta completar un número o una fecha.");
+    mensajes.SetValueMustBeANumberAccessor(campo => $"{campo} tiene que ser un número.");
+    mensajes.SetAttemptedValueIsInvalidAccessor((valor, campo) => $"'{valor}' no es un valor válido para {campo}.");
+    mensajes.SetValueIsInvalidAccessor(valor => $"'{valor}' no es un valor válido.");
+});
 
 // Capa de Datos (ADO.NET)
 builder.Services.AddSingleton<ConfiguracionBaseDatos>();
