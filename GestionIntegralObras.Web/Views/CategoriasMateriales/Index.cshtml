@@ -1,0 +1,32 @@
+@model List<GestionIntegralObras.Web.Models.Categorias.CategoriaMaterial>
+@{ ViewData["Title"] = "Categorías de Materiales"; }
+<div class="card card-modern p-3 mb-4">
+    <form asp-action="Crear" method="post" class="row g-2">
+        <div class="col-md-4"><input name="nombre" class="form-control form-control-sm" placeholder="Nueva categoría" required /></div>
+        <div class="col-md-6"><input name="descripcion" class="form-control form-control-sm" placeholder="Descripción" /></div>
+        <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Agregar</button></div>
+    </form>
+</div>
+<div class="card card-modern">
+    <table class="table table-hover mb-0">
+        <thead class="table-light"><tr><th>Nombre</th><th>Descripción</th><th>Estado</th><th>Acción</th></tr></thead>
+        <tbody>
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td>@c.Nombre</td>
+                    <td>@c.Descripcion</td>
+                    <td><span class="badge @(c.Activa ? "bg-success" : "bg-secondary")">@(c.Activa ? "Activa" : "Inactiva")</span></td>
+                    <td>
+                        <form asp-action="CambiarEstado" method="post">
+                            <input type="hidden" name="id" value="@c.Id" />
+                            @* El valor va como texto: un bool directo hace que Razor omita o altere el atributo *@
+                            <input type="hidden" name="activa" value="@(c.Activa ? "false" : "true")" />
+                            <button class="btn btn-outline-secondary btn-sm">@(c.Activa ? "Desactivar" : "Activar")</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

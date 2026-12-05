@@ -1,0 +1,330 @@
+using GestionIntegralObras.Web.Data;
+using GestionIntegralObras.Web.Models.Herramientas;
+using GestionIntegralObras.Web.Repositories.Interfaces;
+using Microsoft.Data.SqlClient;
+
+namespace GestionIntegralObras.Web.Repositories
+{
+    public class HerramientasRepository : IHerramientasRepository
+    {
+        private readonly Conexion _conexion;
+
+        private const string SelectHerramienta = @"SELECT h.Id, h.Codigo, h.Nombre, h.Descripcion, h.CategoriaId, c.Nombre,
+                               h.CantidadTotal, h.CantidadDisponible, h.Estado, h.Observaciones, h.FechaCreacion,
+                               ISNULL((SELECT SUM(d.CantidadDevuelta)
+                                       FROM dbo.DevolucionesHerramientas d
+                                       INNER JOIN dbo.EntregasHerramientas eh ON eh.Id = d.EntregaHerramientaId
+                                       WHERE eh.HerramientaId = h.Id AND d.EstadoDevolucion = 'Danada'), 0)
+                        FROM dbo.Herramientas h
+                        INNER JOIN dbo.CategoriasHerramientas c ON h.CategoriaId = c.Id";
+
+        public HerramientasRepository(Conexion conexion)
+        {
+            _conexion = conexion;
+        }
+
+        public async Task<List<Herramienta>> ObtenerTodasAsync(string? busqueda = null, int? categoriaId = null)
+        {
+            var lista = new List<Herramienta>();
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = SelectHerramienta + @"
+                        WHERE (@Busqueda IS NULL OR h.Nombre LIKE @Busqueda OR h.Codigo LIKE @Busqueda)
+                          AND (@CategoriaId IS NULL OR h.CategoriaId = @CategoriaId)
+                        ORDER BY h.Nombre";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Busqueda", string.IsNullOrWhiteSpace(busqueda) ? DBNull.Value : $"%{busqueda.Trim()}%");
+            cmd.Parameters.AddWithValue("@CategoriaId", (object?)categoriaId ?? DBNull.Value);
+            using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) lista.Add(MapearHerramienta(r));
+            return lista;
+        }
+
+        public async Task<Herramienta?> ObtenerPorIdAsync(int id)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = SelectHerramienta + @"
+                        WHERE h.Id = @Id";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Id", id);
+            using var r = await cmd.ExecuteReaderAsync();
+            return await r.ReadAsync() ? MapearHerramienta(r) : null;
+        }
+
+        public async Task<int> CrearAsync(Herramienta h)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = @"INSERT INTO dbo.Herramientas (Codigo, Nombre, Descripcion, CategoriaId, CantidadTotal, CantidadDisponible, Estado, Observaciones)
+                        OUTPUT INSERTED.Id
+                        VALUES (@Codigo, @Nombre, @Descripcion, @CategoriaId, @CantidadTotal, @CantidadDisponible, @Estado, @Observaciones)";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Codigo", h.Codigo);
+            cmd.Parameters.AddWithValue("@Nombre", h.Nombre);
+            cmd.Parameters.AddWithValue("@Descripcion", (object?)h.Descripcion ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@CategoriaId", h.CategoriaId);
+            cmd.Parameters.AddWithValue("@CantidadTotal", h.CantidadTotal);
+            cmd.Parameters.AddWithValue("@CantidadDisponible", h.CantidadDisponible);
+            cmd.Parameters.AddWithValue("@Estado", h.Estado);
+            cmd.Parameters.AddWithValue("@Observaciones", (object?)h.Observaciones ?? DBNull.Value);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+
+        public async Task ActualizarAsync(Herramienta h)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = @"UPDATE dbo.Herramientas
+                        SET Codigo = @Codigo, Nombre = @Nombre, Descripcion = @Descripcion, CategoriaId = @CategoriaId,
+                            CantidadTotal = @CantidadTotal, CantidadDisponible = @CantidadDisponible,
+                            Estado = @Estado, Observaciones = @Observaciones
+                        WHERE Id = @Id";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Id", h.Id);
+            cmd.Parameters.AddWithValue("@Codigo", h.Codigo);
+            cmd.Parameters.AddWithValue("@Nombre", h.Nombre);
+            cmd.Parameters.AddWithValue("@Descripcion", (object?)h.Descripcion ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@CategoriaId", h.CategoriaId);
+            cmd.Parameters.AddWithValue("@CantidadTotal", h.CantidadTotal);
+            cmd.Parameters.AddWithValue("@CantidadDisponible", h.CantidadDisponible);
+            cmd.Parameters.AddWithValue("@Estado", h.Estado);
+            cmd.Parameters.AddWithValue("@Observaciones", (object?)h.Observaciones ?? DBNull.Value);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        public async Task<List<CategoriaHerramienta>> ObtenerCategoriasAsync()
+        {
+            var lista = new List<CategoriaHerramienta>();
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var cmd = new SqlCommand("SELECT Id, Nombre, Descripcion, Activa FROM dbo.CategoriasHerramientas ORDER BY Nombre", conn);
+            using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync())
+            {
+                lista.Add(new CategoriaHerramienta
+                {
+                    Id = r.GetInt32(0),
+                    Nombre = r.GetString(1),
+                    Descripcion = r.IsDBNull(2) ? null : r.GetString(2),
+                    Activa = r.GetBoolean(3)
+                });
+            }
+            return lista;
+        }
+
+        public async Task<int> CrearCategoriaAsync(CategoriaHerramienta c)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = "INSERT INTO dbo.CategoriasHerramientas (Nombre, Descripcion, Activa) OUTPUT INSERTED.Id VALUES (@Nombre, @Descripcion, 1)";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Nombre", c.Nombre);
+            cmd.Parameters.AddWithValue("@Descripcion", (object?)c.Descripcion ?? DBNull.Value);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+
+        public async Task<List<EntregaHerramienta>> ObtenerEntregasAsync(string? estado = null, int? obraId = null)
+        {
+            var lista = new List<EntregaHerramienta>();
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = @"SELECT e.Id, e.HerramientaId, h.Codigo, h.Nombre, e.TrabajadorId, t.Apellido + ', ' + t.Nombre,
+                               e.ObraId, o.Nombre, e.Cantidad, e.CantidadDevuelta, e.FechaHoraEntrega,
+                               e.UsuarioResponsableId, u.NombreCompleto, e.EstadoInicial, e.EstadoEntrega, e.Observaciones
+                        FROM dbo.EntregasHerramientas e
+                        INNER JOIN dbo.Herramientas h ON e.HerramientaId = h.Id
+                        INNER JOIN dbo.Trabajadores t ON e.TrabajadorId = t.Id
+                        LEFT JOIN dbo.Obras o ON e.ObraId = o.Id
+                        INNER JOIN dbo.Usuarios u ON e.UsuarioResponsableId = u.Id
+                        WHERE (@Estado IS NULL OR e.EstadoEntrega = @Estado
+                               OR (@Estado = 'ConPendiente' AND e.CantidadDevuelta < e.Cantidad))
+                          AND (@ObraId IS NULL OR e.ObraId = @ObraId)
+                        ORDER BY e.FechaHoraEntrega DESC";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Estado", string.IsNullOrWhiteSpace(estado) ? DBNull.Value : estado);
+            cmd.Parameters.AddWithValue("@ObraId", (object?)obraId ?? DBNull.Value);
+            using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) lista.Add(MapearEntrega(r));
+            return lista;
+        }
+
+        public async Task<EntregaHerramienta?> ObtenerEntregaPorIdAsync(int id)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = @"SELECT e.Id, e.HerramientaId, h.Codigo, h.Nombre, e.TrabajadorId, t.Apellido + ', ' + t.Nombre,
+                               e.ObraId, o.Nombre, e.Cantidad, e.CantidadDevuelta, e.FechaHoraEntrega,
+                               e.UsuarioResponsableId, u.NombreCompleto, e.EstadoInicial, e.EstadoEntrega, e.Observaciones
+                        FROM dbo.EntregasHerramientas e
+                        INNER JOIN dbo.Herramientas h ON e.HerramientaId = h.Id
+                        INNER JOIN dbo.Trabajadores t ON e.TrabajadorId = t.Id
+                        LEFT JOIN dbo.Obras o ON e.ObraId = o.Id
+                        INNER JOIN dbo.Usuarios u ON e.UsuarioResponsableId = u.Id
+                        WHERE e.Id = @Id";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Id", id);
+            using var r = await cmd.ExecuteReaderAsync();
+            return await r.ReadAsync() ? MapearEntrega(r) : null;
+        }
+
+        public async Task<int> RegistrarEntregaTransaccionalAsync(EntregaHerramienta e)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                // 1. Verificar disponibilidad con bloqueo UPDLOCK
+                var checkSql = "SELECT CantidadDisponible FROM dbo.Herramientas WITH (UPDLOCK) WHERE Id = @HerramientaId";
+                using var checkCmd = new SqlCommand(checkSql, conn, tx);
+                checkCmd.Parameters.AddWithValue("@HerramientaId", e.HerramientaId);
+                var disponibleObj = await checkCmd.ExecuteScalarAsync();
+                if (disponibleObj == null) throw new InvalidOperationException("La herramienta no existe.");
+                int disponible = Convert.ToInt32(disponibleObj);
+                if (e.Cantidad > disponible)
+                    throw new InvalidOperationException($"Stock insuficiente. Disponible: {disponible}.");
+
+                // 2. Descontar disponibilidad
+                var updSql = "UPDATE dbo.Herramientas SET CantidadDisponible = CantidadDisponible - @Cantidad WHERE Id = @HerramientaId";
+                using var updCmd = new SqlCommand(updSql, conn, tx);
+                updCmd.Parameters.AddWithValue("@Cantidad", e.Cantidad);
+                updCmd.Parameters.AddWithValue("@HerramientaId", e.HerramientaId);
+                await updCmd.ExecuteNonQueryAsync();
+
+                // 3. Insertar entrega
+                var insSql = @"INSERT INTO dbo.EntregasHerramientas (HerramientaId, TrabajadorId, ObraId, Cantidad, CantidadDevuelta, UsuarioResponsableId, EstadoInicial, EstadoEntrega, Observaciones)
+                               OUTPUT INSERTED.Id
+                               VALUES (@HerramientaId, @TrabajadorId, @ObraId, @Cantidad, 0, @UsuarioResponsableId, @EstadoInicial, 'Pendiente', @Observaciones)";
+                using var insCmd = new SqlCommand(insSql, conn, tx);
+                insCmd.Parameters.AddWithValue("@HerramientaId", e.HerramientaId);
+                insCmd.Parameters.AddWithValue("@TrabajadorId", e.TrabajadorId);
+                insCmd.Parameters.AddWithValue("@ObraId", (object?)e.ObraId ?? DBNull.Value);
+                insCmd.Parameters.AddWithValue("@Cantidad", e.Cantidad);
+                insCmd.Parameters.AddWithValue("@UsuarioResponsableId", e.UsuarioResponsableId);
+                insCmd.Parameters.AddWithValue("@EstadoInicial", e.EstadoInicial);
+                insCmd.Parameters.AddWithValue("@Observaciones", (object?)e.Observaciones ?? DBNull.Value);
+                int entregaId = Convert.ToInt32(await insCmd.ExecuteScalarAsync());
+
+                tx.Commit();
+                return entregaId;
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
+        }
+
+        public async Task RegistrarDevolucionTransaccionalAsync(DevolucionHerramienta d)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                var getSql = "SELECT HerramientaId, Cantidad, CantidadDevuelta FROM dbo.EntregasHerramientas WITH (UPDLOCK) WHERE Id = @Id";
+                using var getCmd = new SqlCommand(getSql, conn, tx);
+                getCmd.Parameters.AddWithValue("@Id", d.EntregaHerramientaId);
+                int herramientaId, cantidadTotal, cantidadDevuelta;
+                using (var r = await getCmd.ExecuteReaderAsync())
+                {
+                    if (!await r.ReadAsync()) throw new InvalidOperationException("Entrega no encontrada.");
+                    herramientaId = r.GetInt32(0);
+                    cantidadTotal = r.GetInt32(1);
+                    cantidadDevuelta = r.GetInt32(2);
+                }
+
+                int pendiente = cantidadTotal - cantidadDevuelta;
+                if (d.CantidadDevuelta > pendiente)
+                    throw new InvalidOperationException($"No puede devolver {d.CantidadDevuelta}. Cantidad pendiente: {pendiente}.");
+
+                // Insertar devolución
+                var insSql = @"INSERT INTO dbo.DevolucionesHerramientas (EntregaHerramientaId, CantidadDevuelta, EstadoDevolucion, UsuarioResponsableId, Observaciones)
+                               VALUES (@EntregaId, @CantidadDevuelta, @EstadoDevolucion, @UsuarioId, @Observaciones)";
+                using var insCmd = new SqlCommand(insSql, conn, tx);
+                insCmd.Parameters.AddWithValue("@EntregaId", d.EntregaHerramientaId);
+                insCmd.Parameters.AddWithValue("@CantidadDevuelta", d.CantidadDevuelta);
+                insCmd.Parameters.AddWithValue("@EstadoDevolucion", d.EstadoDevolucion);
+                insCmd.Parameters.AddWithValue("@UsuarioId", d.UsuarioResponsableId);
+                insCmd.Parameters.AddWithValue("@Observaciones", (object?)d.Observaciones ?? DBNull.Value);
+                await insCmd.ExecuteNonQueryAsync();
+
+                int nuevaDevuelta = cantidadDevuelta + d.CantidadDevuelta;
+
+                // Mientras queden unidades sin devolver la entrega es parcial; al completarse
+                // se marca como Perdida o Dañada si alguna devolución tuvo ese resultado
+                string nuevoEstado = "DevueltaParcial";
+                if (nuevaDevuelta >= cantidadTotal)
+                {
+                    var peorSql = @"SELECT MAX(CASE EstadoDevolucion WHEN 'Perdida' THEN 2 WHEN 'Danada' THEN 1 ELSE 0 END)
+                                    FROM dbo.DevolucionesHerramientas WHERE EntregaHerramientaId = @Id";
+                    using var peorCmd = new SqlCommand(peorSql, conn, tx);
+                    peorCmd.Parameters.AddWithValue("@Id", d.EntregaHerramientaId);
+                    int peor = Convert.ToInt32(await peorCmd.ExecuteScalarAsync());
+                    nuevoEstado = peor == 2 ? "Perdida" : peor == 1 ? "Danada" : "DevueltaTotal";
+                }
+
+                var updEntregaSql = @"UPDATE dbo.EntregasHerramientas
+                                      SET CantidadDevuelta = @NuevaDevuelta, EstadoEntrega = @NuevoEstado
+                                      WHERE Id = @Id";
+                using var updEntregaCmd = new SqlCommand(updEntregaSql, conn, tx);
+                updEntregaCmd.Parameters.AddWithValue("@NuevaDevuelta", nuevaDevuelta);
+                updEntregaCmd.Parameters.AddWithValue("@NuevoEstado", nuevoEstado);
+                updEntregaCmd.Parameters.AddWithValue("@Id", d.EntregaHerramientaId);
+                await updEntregaCmd.ExecuteNonQueryAsync();
+
+                // Si vuelve en buen estado, reponer al inventario disponible; si se perdió, descontar del total
+                if (d.EstadoDevolucion == "BuenEstado")
+                {
+                    var updHerrSql = "UPDATE dbo.Herramientas SET CantidadDisponible = CantidadDisponible + @Cant WHERE Id = @HerramientaId";
+                    using var updHerrCmd = new SqlCommand(updHerrSql, conn, tx);
+                    updHerrCmd.Parameters.AddWithValue("@Cant", d.CantidadDevuelta);
+                    updHerrCmd.Parameters.AddWithValue("@HerramientaId", herramientaId);
+                    await updHerrCmd.ExecuteNonQueryAsync();
+                }
+                else if (d.EstadoDevolucion == "Perdida")
+                {
+                    var updHerrSql = "UPDATE dbo.Herramientas SET CantidadTotal = CantidadTotal - @Cant WHERE Id = @HerramientaId AND CantidadTotal >= @Cant";
+                    using var updHerrCmd = new SqlCommand(updHerrSql, conn, tx);
+                    updHerrCmd.Parameters.AddWithValue("@Cant", d.CantidadDevuelta);
+                    updHerrCmd.Parameters.AddWithValue("@HerramientaId", herramientaId);
+                    await updHerrCmd.ExecuteNonQueryAsync();
+                }
+
+                tx.Commit();
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
+        }
+
+        private static Herramienta MapearHerramienta(SqlDataReader r) => new()
+        {
+            Id = r.GetInt32(0),
+            Codigo = r.GetString(1),
+            Nombre = r.GetString(2),
+            Descripcion = r.IsDBNull(3) ? null : r.GetString(3),
+            CategoriaId = r.GetInt32(4),
+            CategoriaNombre = r.GetString(5),
+            CantidadTotal = r.GetInt32(6),
+            CantidadDisponible = r.GetInt32(7),
+            Estado = r.GetString(8),
+            Observaciones = r.IsDBNull(9) ? null : r.GetString(9),
+            FechaCreacion = r.GetDateTime(10),
+            CantidadDanada = r.GetInt32(11)
+        };
+
+        private static EntregaHerramienta MapearEntrega(SqlDataReader r) => new()
+        {
+            Id = r.GetInt32(0),
+            HerramientaId = r.GetInt32(1),
+            HerramientaCodigo = r.GetString(2),
+            HerramientaNombre = r.GetString(3),
+            TrabajadorId = r.GetInt32(4),
+            TrabajadorNombre = r.GetString(5),
+            ObraId = r.IsDBNull(6) ? null : r.GetInt32(6),
+            ObraNombre = r.IsDBNull(7) ? "Depósito General" : r.GetString(7),
+            Cantidad = r.GetInt32(8),
+            CantidadDevuelta = r.GetInt32(9),
+            FechaHoraEntrega = r.GetDateTime(10),
+            UsuarioResponsableId = r.GetInt32(11),
+            UsuarioResponsableNombre = r.GetString(12),
+            EstadoInicial = r.GetString(13),
+            EstadoEntrega = r.GetString(14),
+            Observaciones = r.IsDBNull(15) ? null : r.GetString(15)
+        };
+    }
+}

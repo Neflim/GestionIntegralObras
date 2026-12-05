@@ -1,0 +1,50 @@
+@model GestionIntegralObras.Web.ViewModels.Obras.ObraDetalleViewModel
+@{ ViewData["Title"] = $"Detalle de Obra: {Model.Obra.CodigoObra}"; }
+<div class="card card-modern p-4 mb-4">
+    <h5 class="fw-bold">@Model.Obra.Nombre</h5>
+    <p class="text-muted mb-1"><i class="bi bi-geo-alt"></i> @Model.Obra.Direccion | <strong>Responsable:</strong> @Model.Obra.Responsable | <strong>Estado:</strong> @Model.Obra.Estado</p>
+    <p class="mb-0">@Model.Obra.Descripcion</p>
+</div>
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card card-modern">
+            <div class="card-header bg-white fw-semibold">Consumo Acumulado de Materiales</div>
+            <table class="table table-sm mb-0">
+                <thead class="table-light"><tr><th>Código</th><th>Material</th><th>Consumido</th></tr></thead>
+                <tbody>
+                    @foreach (var c in Model.ResumenConsumo)
+                    {
+                        <tr><td>@c.MaterialCodigo</td><td>@c.MaterialNombre</td><td class="fw-bold">@c.TotalConsumido.ToString("N2") @c.Unidad</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card card-modern">
+            <div class="card-header bg-white fw-semibold">Herramientas Asignadas</div>
+            <table class="table table-sm mb-0">
+                <thead class="table-light"><tr><th>Herramienta</th><th>Trabajador</th><th>Cant.</th><th>Estado</th></tr></thead>
+                <tbody>
+                    @foreach (var h in Model.HerramientasAsignadas)
+                    {
+                        <tr><td>@h.HerramientaNombre</td><td>@h.TrabajadorNombre</td><td>@h.Cantidad</td><td>@h.EstadoEntrega</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="card card-modern mt-4">
+    <div class="card-header bg-white fw-semibold">Trabajadores relacionados con la obra (@Model.TrabajadoresRelacionados.Count)</div>
+    <div class="card-body">
+        @if (!Model.TrabajadoresRelacionados.Any())
+        {
+            <span class="text-muted">Todavía no hay entregas de materiales ni de herramientas a trabajadores en esta obra.</span>
+        }
+        @foreach (var t in Model.TrabajadoresRelacionados)
+        {
+            <span class="badge bg-light text-dark border me-1 mb-1">@t</span>
+        }
+    </div>
+</div>

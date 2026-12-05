@@ -1,0 +1,10 @@
+@{ ViewData["Title"] = "Error"; }
+<div class="alert alert-danger m-3">
+    <h5><i class="bi bi-exclamation-triangle me-1"></i> Algo salió mal</h5>
+    <p class="mb-2">No se pudo completar la operación.</p>
+    @if (ViewBag.Detalle != null)
+    {
+        <p class="small mb-2">@ViewBag.Detalle</p>
+    }
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-danger btn-sm">Volver al inicio</a>
+</div>

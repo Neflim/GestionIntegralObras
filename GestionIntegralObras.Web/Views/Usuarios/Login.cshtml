@@ -1,0 +1,35 @@
+@model GestionIntegralObras.Web.ViewModels.Usuarios.LoginViewModel
+@{
+    ViewData["Title"] = "Iniciar Sesión";
+}
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-dark">
+    <div class="card shadow-lg border-0" style="width: 100%; max-width: 420px; border-radius: 1rem;">
+        <div class="card-body p-4 p-md-5">
+            <div class="text-center mb-4">
+                <div class="bg-primary text-white rounded-3 d-inline-flex p-3 mb-2">
+                    <i class="bi bi-building-gear fs-2"></i>
+                </div>
+                <h4 class="fw-bold mb-1">Gestión Integral de Obras</h4>
+                <p class="text-muted small">Personal, Pañol, Materiales y Viandas</p>
+            </div>
+            <form asp-action="Login" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+                <div class="mb-3">
+                    <label asp-for="NombreUsuario" class="form-label">Usuario</label>
+                    <input asp-for="NombreUsuario" class="form-control" placeholder="Ej: admin" autofocus />
+                    <span asp-validation-for="NombreUsuario" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label">Contraseña</label>
+                    <input asp-for="Password" class="form-control" placeholder="••••••••" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="form-check mb-3">
+                    <input asp-for="Recordarme" class="form-check-input" />
+                    <label asp-for="Recordarme" class="form-check-label small">Mantener sesión iniciada</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Ingresar al Sistema</button>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,79 @@
+@model GestionIntegralObras.Web.ViewModels.Materiales.MovimientosListadoViewModel
+@{
+    ViewData["Title"] = "Historial de Movimientos de Materiales";
+    var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Responsable de materiales");
+    var tipos = new[]
+    {
+        ("Ingreso", "Ingreso"),
+        ("Salida", "Salida"),
+        ("Devolucion", "Devolución"),
+        ("AjustePositivo", "Ajuste positivo"),
+        ("AjusteNegativo", "Ajuste negativo")
+    };
+}
+@if (puedeEditar)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a asp-action="Registrar" asp-route-tipo="Ingreso" class="btn btn-success btn-sm"><i class="bi bi-box-arrow-in-down"></i> Nuevo ingreso</a>
+        <a asp-action="Registrar" asp-route-tipo="Salida" class="btn btn-warning btn-sm"><i class="bi bi-box-arrow-up"></i> Nueva salida</a>
+        <a asp-action="Registrar" asp-route-tipo="Devolucion" class="btn btn-info btn-sm text-white"><i class="bi bi-arrow-return-left"></i> Devolución de sobrantes</a>
+    </div>
+}
+<div class="card card-modern p-3 mb-3">
+    <form method="get" asp-action="Index" class="row g-2 align-items-end">
+        <div class="col-md-2"><label class="form-label small">Desde</label><input name="fechaDesde" type="date" value="@(Model.FechaDesde?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small">Hasta</label><input name="fechaHasta" type="date" value="@(Model.FechaHasta?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" /></div>
+        <div class="col-md-2">
+            <label class="form-label small">Tipo</label>
+            <select name="tipoMovimiento" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                @foreach (var (valor, texto) in tipos) { <option value="@valor" selected="@(Model.TipoMovimiento == valor)">@texto</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Material</label>
+            <select name="materialId" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                @foreach (var m in Model.Materiales) { <option value="@m.Id" selected="@(Model.MaterialId == m.Id)">@m.Codigo - @m.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Obra</label>
+            <select name="obraId" class="form-select form-select-sm">
+                <option value="">Todas</option>
+                @foreach (var o in Model.Obras) { <option value="@o.Id" selected="@(Model.ObraId == o.Id)">@o.CodigoObra - @o.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-outline-primary btn-sm"><i class="bi bi-search"></i> Filtrar</button>
+            <a asp-action="Index" class="btn btn-link btn-sm">Limpiar</a>
+        </div>
+    </form>
+</div>
+<div class="card card-modern">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>Fecha</th><th>Tipo</th><th>Material</th><th>Cantidad</th><th>Stock Ant.</th><th>Stock Res.</th><th>Obra</th><th>Trabajador</th><th>Responsable</th></tr></thead>
+            <tbody>
+                @if (!Model.Movimientos.Any())
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-3">No hay movimientos para este filtro.</td></tr>
+                }
+                @foreach (var m in Model.Movimientos)
+                {
+                    <tr>
+                        <td>@m.FechaHora.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="badge @(m.TipoMovimiento == "Ingreso" ? "bg-success" : m.TipoMovimiento == "Salida" ? "bg-warning text-dark" : "bg-secondary")">@m.TipoMovimiento</span></td>
+                        <td>@m.MaterialNombre</td>
+                        <td class="fw-bold">@m.Cantidad.ToString("N2") @m.UnidadAbreviatura</td>
+                        <td>@m.StockAnterior.ToString("N2")</td>
+                        <td>@m.StockResultante.ToString("N2")</td>
+                        <td>@m.ObraNombre</td>
+                        <td>@m.TrabajadorNombre</td>
+                        <td>@m.UsuarioResponsableNombre</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

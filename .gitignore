@@ -1,0 +1,16 @@
+# Compilación y Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+publish/
+
+# Configuración local y datos que no deben subirse
+appsettings.*.local.json
+*.bak
+*.mdf
+*.ldf
+*.zip
+*.pdf
+*.xlsx

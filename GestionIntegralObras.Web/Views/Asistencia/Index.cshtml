@@ -1,0 +1,121 @@
+@model GestionIntegralObras.Web.ViewModels.Asistencia.AsistenciaListadoViewModel
+@{
+    ViewData["Title"] = "Control de Asistencia";
+    var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Encargado de personal");
+    var desde = Model.FechaDesde.ToString("yyyy-MM-dd");
+    var hasta = Model.FechaHasta.ToString("yyyy-MM-dd");
+    var ahora = DateTime.Now.ToString("HH:mm");
+}
+
+<div class="card card-modern p-3 mb-3">
+    <form method="get" asp-action="Index" class="row g-2 align-items-end">
+        <div class="col-md-2"><label class="form-label small">Desde</label><input name="fechaDesde" type="date" value="@desde" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small">Hasta</label><input name="fechaHasta" type="date" value="@hasta" class="form-control form-control-sm" /></div>
+        <div class="col-md-3">
+            <label class="form-label small">Sector</label>
+            <select name="sector" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                @foreach (var s in Model.Sectores) { <option value="@s" selected="@(Model.Sector == s)">@s</option> }
+            </select>
+        </div>
+        <div class="col-md-5 d-flex gap-2">
+            <button class="btn btn-primary btn-sm"><i class="bi bi-search"></i> Ver</button>
+            <a asp-action="Index" class="btn btn-link btn-sm">Ir a hoy</a>
+        </div>
+    </form>
+</div>
+
+@if (puedeEditar)
+{
+    <div class="card card-modern p-3 mb-3">
+        <h6 class="fw-semibold mb-3">Cargar la asistencia de un trabajador</h6>
+        <form asp-action="RegistrarEntrada" method="post" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small">Trabajador</label>
+                <select name="trabajadorId" class="form-select form-select-sm" required>
+                    <option value="">Elegir...</option>
+                    @foreach (var t in (Model.UnSoloDia ? Model.SinCargar : Model.TrabajadoresActivos)) { <option value="@t.Id">@t.NombreCompleto (@t.Legajo)</option> }
+                </select>
+            </div>
+            <div class="col-md-2"><label class="form-label small">Fecha</label><input name="fecha" type="date" value="@hasta" class="form-control form-control-sm" required /></div>
+            <div class="col-md-2">
+                <label class="form-label small">Estado</label>
+                <select name="estado" class="form-select form-select-sm">
+                    <option value="Presente">Presente</option>
+                    <option value="Tardanza">Llegó tarde</option>
+                    <option value="Ausente">Ausente</option>
+                    <option value="Justificado">Ausencia justificada</option>
+                </select>
+            </div>
+            <div class="col-md-1"><label class="form-label small">Entrada</label><input name="horaEntrada" type="time" value="@ahora" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small">Observaciones</label><input name="observaciones" maxlength="500" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><button class="btn btn-success btn-sm w-100"><i class="bi bi-check-lg"></i> Registrar</button></div>
+        </form>
+
+        @if (Model.UnSoloDia && Model.SinCargar.Count > 0)
+        {
+            <hr />
+            <form asp-action="RegistrarPresentes" method="post" class="d-flex flex-wrap align-items-center gap-2" data-confirmar="¿Marcar como PRESENTES a los @Model.SinCargar.Count trabajadores sin cargar del @Model.FechaDesde.ToString("dd/MM/yyyy")?">
+                <input type="hidden" name="fecha" value="@desde" />
+                <span class="small">Cargá primero los ausentes y las tardanzas; después marcá al resto de una vez, con entrada a las</span>
+                <input name="horaEntrada" type="time" value="08:00" class="form-control form-control-sm w-auto" />
+                <button class="btn btn-outline-success btn-sm"><i class="bi bi-check2-all"></i> Marcar presentes a los @Model.SinCargar.Count que faltan</button>
+            </form>
+        }
+    </div>
+}
+
+<div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+    <span class="badge bg-success">Presentes: @Model.Registros.Count(a => a.Estado == "Presente")</span>
+    <span class="badge bg-warning text-dark">Tardanzas: @Model.Registros.Count(a => a.Estado == "Tardanza")</span>
+    <span class="badge bg-danger">Ausentes: @Model.Registros.Count(a => a.Estado == "Ausente")</span>
+    <span class="badge bg-info text-dark">Justificados: @Model.Registros.Count(a => a.Estado == "Justificado")</span>
+    @if (Model.UnSoloDia)
+    {
+        <span class="badge bg-secondary">Sin cargar: @Model.SinCargar.Count</span>
+    }
+    <input type="search" class="form-control form-control-sm buscador ms-auto" placeholder="Buscar en la tabla..." data-buscar="#tablaAsistencia" />
+</div>
+
+<div class="card card-modern">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="tablaAsistencia">
+            <thead class="table-light"><tr><th>Fecha</th><th>Legajo</th><th>Trabajador</th><th>Sector</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Observaciones</th></tr></thead>
+            <tbody>
+                @if (!Model.Registros.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-3">No hay asistencia cargada para este filtro.</td></tr>
+                }
+                @foreach (var a in Model.Registros)
+                {
+                    var color = a.Estado == "Presente" ? "bg-success" : a.Estado == "Tardanza" ? "bg-warning text-dark" : a.Estado == "Ausente" ? "bg-danger" : "bg-info text-dark";
+                    <tr>
+                        <td>@a.Fecha.ToString("dd/MM/yyyy")</td>
+                        <td>@a.TrabajadorLegajo</td>
+                        <td>@a.TrabajadorNombre</td>
+                        <td>@a.TrabajadorSector</td>
+                        <td><span class="badge @color">@a.Estado</span></td>
+                        <td>@(a.HoraEntrada?.ToString(@"hh\:mm") ?? "-")</td>
+                        <td>
+                            @if (puedeEditar && !a.HoraSalida.HasValue && (a.Estado == "Presente" || a.Estado == "Tardanza"))
+                            {
+                                <form asp-action="RegistrarSalida" method="post" class="d-flex gap-1">
+                                    <input type="hidden" name="asistenciaId" value="@a.Id" />
+                                    <input type="hidden" name="fechaDesde" value="@desde" />
+                                    <input type="hidden" name="fechaHasta" value="@hasta" />
+                                    <input name="horaSalida" type="time" value="@(a.Fecha.Date == DateTime.Today ? ahora : "17:00")" class="form-control form-control-sm w-auto" />
+                                    <button class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-box-arrow-right"></i> Marcar salida</button>
+                                </form>
+                            }
+                            else
+                            {
+                                @(a.HoraSalida?.ToString(@"hh\:mm") ?? "-")
+                            }
+                        </td>
+                        <td>@a.Observaciones</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

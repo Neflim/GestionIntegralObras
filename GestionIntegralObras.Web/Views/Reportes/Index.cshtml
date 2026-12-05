@@ -1,0 +1,85 @@
+@model GestionIntegralObras.Web.ViewModels.Reportes.ReporteFiltroViewModel
+@using GestionIntegralObras.Web.ViewModels.Reportes
+@using GestionIntegralObras.Web.ViewModels.Viandas
+@{
+    ViewData["Title"] = "Módulo de Reportes";
+    var verPersonal = User.IsInRole("Administrador") || User.IsInRole("Encargado de personal") || User.IsInRole("Supervisor");
+    var estadoElegido = Model.EstadoTrabajador ?? "Activo";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Error))
+{
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-1"></i> @Model.Error</div>
+}
+
+<div class="card card-modern p-3 mb-3">
+    <form method="get" asp-controller="Reportes" asp-action="Index" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small">1. ¿Qué reporte?</label>
+            <select name="TipoReporte" class="form-select form-select-sm" data-tipo-reporte>
+                @foreach (var tipo in ReporteFiltroViewModel.Tipos)
+                {
+                    if (tipo.Key != "Personal" || verPersonal)
+                    {
+                        <option value="@tipo.Key" selected="@(Model.TipoReporte == tipo.Key)">@tipo.Value</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-md-2" data-solo-para="Asistencias,Viandas,ViandasDetalle,HerramientasPrestadas,MovimientosMateriales">
+            <label class="form-label small">Desde</label>
+            <input name="FechaDesde" type="date" value="@Model.FechaDesde.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2" data-solo-para="Asistencias,Viandas,ViandasDetalle,HerramientasPrestadas,MovimientosMateriales">
+            <label class="form-label small">Hasta</label>
+            <input name="FechaHasta" type="date" value="@Model.FechaHasta.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2" data-solo-para="Viandas,ViandasDetalle">
+            <label class="form-label small">Turno</label>
+            <select name="Turno" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                @foreach (var t in ViandasJornadaViewModel.Turnos) { <option value="@t" selected="@(Model.Turno == t)">@t</option> }
+            </select>
+        </div>
+        <div class="col-md-2" data-solo-para="Personal">
+            <label class="form-label small">Estado</label>
+            <select name="EstadoTrabajador" class="form-select form-select-sm">
+                @foreach (var estado in new[] { "Activo", "Licencia", "Inactivo", "Todos" }) { <option value="@estado" selected="@(estadoElegido == estado)">@estado</option> }
+            </select>
+        </div>
+        <div class="col-12 d-flex flex-wrap gap-2 mt-3">
+            <span class="small text-muted align-self-center me-1">2. ¿Qué querés hacer?</span>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-table"></i> Ver en pantalla</button>
+            <button type="submit" asp-controller="Reportes" asp-action="ExportarExcel" class="btn btn-success btn-sm" data-descarga><i class="bi bi-file-earmark-excel"></i> Descargar Excel</button>
+            <button type="submit" asp-controller="Reportes" asp-action="VerPdf" formtarget="_blank" class="btn btn-danger btn-sm"><i class="bi bi-file-earmark-pdf"></i> Ver PDF</button>
+            <button type="submit" asp-controller="Reportes" asp-action="ExportarPdf" class="btn btn-outline-danger btn-sm" data-descarga><i class="bi bi-download"></i> Descargar PDF</button>
+        </div>
+    </form>
+</div>
+
+<div class="card card-modern">
+    <div class="p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div><strong>@Model.Titulo</strong> <span class="text-muted small">(@Model.Filas.Count registro/s)</span></div>
+        @if (Model.Filas.Count > 0)
+        {
+            <input type="search" class="form-control form-control-sm buscador" placeholder="Buscar en la tabla..." data-buscar="#tablaReporte" />
+        }
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0" id="tablaReporte">
+            <thead class="table-dark">
+                <tr>@foreach (var col in Model.Columnas) { <th>@col</th> }</tr>
+            </thead>
+            <tbody>
+                @foreach (var fila in Model.Filas)
+                {
+                    <tr>@foreach (var val in fila) { <td>@val</td> }</tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.Filas.Count == 0 && string.IsNullOrWhiteSpace(Model.Error))
+    {
+        <div class="text-center text-muted py-4">No hay registros para los filtros elegidos. Probá ampliar las fechas.</div>
+    }
+</div>

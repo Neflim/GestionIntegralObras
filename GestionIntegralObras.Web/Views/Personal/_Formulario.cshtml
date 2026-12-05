@@ -1,0 +1,21 @@
+@model GestionIntegralObras.Web.ViewModels.Personal.TrabajadorFormViewModel
+
+<div asp-validation-summary="All" class="text-danger"></div>
+<div class="col-md-6"><label asp-for="Apellido" class="form-label">Apellido</label><input asp-for="Apellido" class="form-control" /></div>
+<div class="col-md-6"><label asp-for="Nombre" class="form-label">Nombre</label><input asp-for="Nombre" class="form-control" /></div>
+<div class="col-md-4"><label asp-for="DNI" class="form-label">DNI</label><input asp-for="DNI" class="form-control" /></div>
+<div class="col-md-4"><label asp-for="CUIL" class="form-label">CUIL</label><input asp-for="CUIL" class="form-control" placeholder="20-12345678-9" /></div>
+<div class="col-md-4"><label asp-for="FechaNacimiento" class="form-label">Fecha de nacimiento</label><input asp-for="FechaNacimiento" type="date" class="form-control" /></div>
+<div class="col-md-3"><label asp-for="Legajo" class="form-label">Legajo</label><input asp-for="Legajo" class="form-control" /></div>
+<div class="col-md-3"><label asp-for="Sector" class="form-label">Sector</label><input asp-for="Sector" class="form-control" /></div>
+<div class="col-md-3"><label asp-for="Puesto" class="form-label">Puesto</label><input asp-for="Puesto" class="form-control" /></div>
+<div class="col-md-3"><label asp-for="FechaIngreso" class="form-label">Fecha de ingreso (opcional)</label><input asp-for="FechaIngreso" type="date" class="form-control" /></div>
+<div class="col-md-3">
+    <label asp-for="Estado" class="form-label">Estado</label>
+    <select asp-for="Estado" class="form-select">
+        <option value="Activo">Activo</option>
+        <option value="Licencia">Licencia</option>
+        <option value="Inactivo">Dado de baja</option>
+    </select>
+</div>
+<div class="col-md-9"><label asp-for="Observaciones" class="form-label">Observaciones</label><textarea asp-for="Observaciones" class="form-control" rows="2"></textarea></div>

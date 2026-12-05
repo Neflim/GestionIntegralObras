@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Gestión Integral de Obras</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="wrapper">
+        <nav id="sidebarMenu" class="sidebar d-flex flex-column">
+            <div class="brand">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none">
+                    <img src="~/images/logo-empresa.svg" alt="Logo Empresa" class="img-fluid" />
+                </a>
+            </div>
+            <div class="flex-grow-1 overflow-auto py-2">
+                @{
+                    // Cada usuario ve solo los módulos que su rol puede abrir
+                    var admin = User.IsInRole("Administrador");
+                    var supervisor = User.IsInRole("Supervisor");
+                    var verPersonal = admin || supervisor || User.IsInRole("Encargado de personal");
+                    var verViandas = admin || supervisor || User.IsInRole("Responsable de viandas");
+                    var verPanol = admin || supervisor || User.IsInRole("Encargado de pañol");
+                    var verMateriales = admin || supervisor || User.IsInRole("Responsable de materiales");
+                    var verCategorias = admin || User.IsInRole("Responsable de materiales");
+                    var controlador = ViewContext.RouteData.Values["controller"]?.ToString();
+                    var accion = ViewContext.RouteData.Values["action"]?.ToString();
+                    string Activo(string c) => controlador == c ? "active" : "";
+                }
+                <a class="nav-link @Activo("Home")" asp-controller="Home" asp-action="Index"><i class="bi bi-speedometer2"></i> Dashboard</a>
+
+                @if (verPersonal || verViandas)
+                {
+                    <div class="nav-section">Recursos Humanos</div>
+                }
+                @if (verPersonal)
+                {
+                    <a class="nav-link @Activo("Personal")" asp-controller="Personal" asp-action="Index"><i class="bi bi-people"></i> Personal</a>
+                    <a class="nav-link @Activo("Asistencia")" asp-controller="Asistencia" asp-action="Index"><i class="bi bi-clock-history"></i> Asistencia</a>
+                }
+                @if (verViandas)
+                {
+                    <a class="nav-link @Activo("Viandas")" asp-controller="Viandas" asp-action="Index"><i class="bi bi-box2-heart"></i> Viandas</a>
+                }
+
+                @if (verPanol || verMateriales)
+                {
+                    <div class="nav-section">Pañol y Materiales</div>
+                }
+                @if (verPanol)
+                {
+                    <a class="nav-link @Activo("Herramientas")" asp-controller="Herramientas" asp-action="Index"><i class="bi bi-tools"></i> Herramientas</a>
+                    <a class="nav-link @Activo("Panol")" asp-controller="Panol" asp-action="Index"><i class="bi bi-arrow-left-right"></i> Entregas / Devoluciones</a>
+                }
+                @if (verMateriales)
+                {
+                    <a class="nav-link @Activo("Materiales")" asp-controller="Materiales" asp-action="Index"><i class="bi bi-bricks"></i> Materiales</a>
+                    <a class="nav-link @Activo("MovimientosMateriales")" asp-controller="MovimientosMateriales" asp-action="Index"><i class="bi bi-journal-text"></i> Movimientos Stock</a>
+                }
+                @if (verCategorias)
+                {
+                    <a class="nav-link @Activo("CategoriasMateriales")" asp-controller="CategoriasMateriales" asp-action="Index"><i class="bi bi-tags"></i> Categorías Mat.</a>
+                }
+
+                <div class="nav-section">Obras y Control</div>
+                <a class="nav-link @Activo("Obras")" asp-controller="Obras" asp-action="Index"><i class="bi bi-building-gear"></i> Obras</a>
+                <a class="nav-link @Activo("Reportes")" asp-controller="Reportes" asp-action="Index"><i class="bi bi-file-earmark-bar-graph"></i> Reportes</a>
+
+                @if (admin)
+                {
+                    <div class="nav-section">Administración</div>
+                    <a class="nav-link @(controlador == "Usuarios" && accion == "Index" ? "active" : "")" asp-controller="Usuarios" asp-action="Index"><i class="bi bi-shield-lock"></i> Usuarios</a>
+                    <a class="nav-link @(accion == "Auditoria" ? "active" : "")" asp-controller="Usuarios" asp-action="Auditoria"><i class="bi bi-list-check"></i> Auditoría</a>
+                }
+            </div>
+        </nav>
+
+        <div class="main-content">
+            <header class="topbar d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-3">
+                    <button id="sidebarToggle" class="btn btn-outline-secondary btn-sm d-lg-none" type="button">
+                        <i class="bi bi-list"></i>
+                    </button>
+                    <h5 class="mb-0 fw-semibold text-dark">@ViewData["Title"]</h5>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                        <i class="bi bi-person-circle me-1"></i> @User.Identity.Name
+                    </span>
+                    <a asp-controller="Usuarios" asp-action="CambiarPassword" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-key"></i> Mi contraseña
+                    </a>
+                    <a asp-controller="Usuarios" asp-action="Logout" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-box-arrow-right"></i> Salir
+                    </a>
+                </div>
+            </header>
+
+            <main class="p-4 flex-grow-1">
+                @if (TempData["Exito"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        <i class="bi bi-check-circle me-1"></i> @TempData["Exito"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @if (TempData["Error"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-triangle me-1"></i> @TempData["Error"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+}
+else
+{
+    @RenderBody()
+}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

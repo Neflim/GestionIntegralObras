@@ -1,0 +1,135 @@
+@model GestionIntegralObras.Web.ViewModels.Reportes.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard Principal";
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card kpi-card p-3">
+            <div class="text-muted small">Personal Activo</div>
+            <div class="fs-3 fw-bold text-primary">@Model.TotalTrabajadoresActivos</div>
+            <div class="small text-success">@Model.TrabajadoresPresentesHoy presentes hoy</div>
+            <div class="small text-muted">@Model.TrabajadoresAusentesHoy ausentes · @Model.TrabajadoresSinCargarHoy sin cargar</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card kpi-card p-3">
+            <div class="text-muted small">Herramientas Disp.</div>
+            <div class="fs-3 fw-bold text-success">@Model.HerramientasDisponibles</div>
+            <div class="small text-warning">@Model.HerramientasPrestadas prestadas</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card kpi-card p-3">
+            <div class="text-muted small">Materiales</div>
+            <div class="fs-3 fw-bold text-dark">@Model.MaterialesEnInventario</div>
+            <div class="small text-danger">@Model.MaterialesStockBajo stock bajo</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card kpi-card p-3">
+            <div class="text-muted small">Movimientos Hoy</div>
+            <div class="fs-3 fw-bold text-info">@Model.MovimientosMaterialesHoy</div>
+            <div class="small text-muted">Stock materiales</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card kpi-card p-3">
+            <div class="text-muted small">Obras Activas</div>
+            <div class="fs-3 fw-bold text-primary">@Model.ObrasActivas</div>
+            <div class="small text-muted">En ejecución</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card kpi-card p-3">
+            <div class="text-muted small">Viandas entregadas hoy</div>
+            <div class="fs-3 fw-bold text-success">@Model.ViandasEntregadasHoy</div>
+            <div class="small text-warning">@Model.ViandasPendientesHoy sin marcar</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card card-modern">
+            <div class="card-header bg-white fw-semibold text-danger">
+                <i class="bi bi-exclamation-octagon me-1"></i> Alertas de Stock Mínimo
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>Código</th><th>Material</th><th>Actual</th><th>Mínimo</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.AlertasStockBajo.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">Sin alertas de stock mínimo.</td></tr>
+                        }
+                        @foreach (var m in Model.AlertasStockBajo)
+                        {
+                            <tr>
+                                <td>@m.Codigo</td>
+                                <td>@m.Nombre</td>
+                                <td class="text-danger fw-bold">@m.StockActual.ToString("N2") @m.UnidadMedidaAbreviatura</td>
+                                <td>@m.StockMinimo.ToString("N2") @m.UnidadMedidaAbreviatura</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card card-modern">
+            <div class="card-header bg-white fw-semibold text-warning-emphasis">
+                <i class="bi bi-tools me-1"></i> Herramientas Pendientes de Devolución
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>Herramienta</th><th>Trabajador</th><th>Obra</th><th>Pend.</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.AlertasDevolucionesPendientes.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">No hay devoluciones pendientes.</td></tr>
+                        }
+                        @foreach (var e in Model.AlertasDevolucionesPendientes)
+                        {
+                            <tr>
+                                <td>@e.HerramientaNombre</td>
+                                <td>@e.TrabajadorNombre</td>
+                                <td>@e.ObraNombre</td>
+                                <td><span class="badge bg-warning text-dark">@e.CantidadPendiente</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.AlertasIncidenciasViandas.Any() && (User.IsInRole("Administrador") || User.IsInRole("Responsable de viandas") || User.IsInRole("Supervisor")))
+{
+    <div class="card card-modern mt-4">
+        <div class="card-header bg-white fw-semibold text-danger"><i class="bi bi-exclamation-triangle me-1"></i> Últimos problemas con viandas</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light"><tr><th>Fecha</th><th>Turno</th><th>Trabajador</th><th>Qué pasó</th></tr></thead>
+                <tbody>
+                    @foreach (var i in Model.AlertasIncidenciasViandas)
+                    {
+                        <tr>
+                            <td><a asp-controller="Viandas" asp-action="Index" asp-route-fecha="@i.Fecha.ToString("yyyy-MM-dd")" asp-route-turno="@i.Turno">@i.Fecha.ToString("dd/MM/yyyy")</a></td>
+                            <td>@i.Turno</td>
+                            <td>@i.TrabajadorNombre</td>
+                            <td>@i.Observaciones</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

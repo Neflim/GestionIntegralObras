@@ -1,0 +1,93 @@
+@model GestionIntegralObras.Web.ViewModels.Personal.PersonalListadoViewModel
+@{
+    ViewData["Title"] = "Gestión de Personal";
+    var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Encargado de personal");
+    var estadoReporte = Model.Estado ?? "Activo";
+}
+
+<div class="card card-modern p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4"><label class="form-label small">Buscar</label><input name="busqueda" value="@Model.Busqueda" class="form-control form-control-sm" placeholder="Nombre, apellido, DNI, CUIL o legajo" /></div>
+        <div class="col-md-2">
+            <label class="form-label small">Sector</label>
+            <select name="sector" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                @foreach (var s in Model.Sectores) { <option value="@s" selected="@(Model.Sector == s)">@s</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Puesto</label>
+            <select name="puesto" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                @foreach (var p in Model.Puestos) { <option value="@p" selected="@(Model.Puesto == p)">@p</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Estado</label>
+            <select name="estado" class="form-select form-select-sm">
+                <option value="Activo" selected="@(Model.Estado == "Activo")">Activos</option>
+                <option value="Licencia" selected="@(Model.Estado == "Licencia")">Con licencia</option>
+                <option value="Inactivo" selected="@(Model.Estado == "Inactivo")">Dados de baja</option>
+                <option value="Todos" selected="@(Model.Estado == "Todos")">Todos</option>
+            </select>
+        </div>
+        <div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button></div>
+    </form>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <span class="text-muted small">@Model.Trabajadores.Count trabajador(es)</span>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Reportes" asp-action="ExportarExcel" asp-route-TipoReporte="Personal" asp-route-EstadoTrabajador="@estadoReporte" class="btn btn-success btn-sm" data-descarga><i class="bi bi-file-earmark-excel"></i> Descargar Excel</a>
+        <a asp-controller="Reportes" asp-action="VerPdf" asp-route-TipoReporte="Personal" asp-route-EstadoTrabajador="@estadoReporte" class="btn btn-danger btn-sm" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Ver PDF</a>
+        @if (puedeEditar)
+        {
+            <a asp-action="Crear" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nuevo trabajador</a>
+        }
+    </div>
+</div>
+
+<div class="card card-modern">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Legajo</th><th>Apellido y nombre</th><th>DNI / CUIL</th><th>Nacimiento</th><th>Sector / Puesto</th><th>Ingreso</th><th>Estado</th>@if (puedeEditar) { <th>Acciones</th> }</tr>
+            </thead>
+            <tbody>
+                @if (!Model.Trabajadores.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">No hay trabajadores con esos filtros.</td></tr>
+                }
+                @foreach (var t in Model.Trabajadores)
+                {
+                    <tr class="@(t.RequiereRevision ? "table-warning" : "")">
+                        <td class="fw-semibold">@t.Legajo</td>
+                        <td>
+                            @t.NombreCompleto
+                            @if (t.RequiereRevision) { <span class="badge bg-warning text-dark" title="@t.Observaciones"><i class="bi bi-exclamation-triangle"></i> Revisar datos</span> }
+                        </td>
+                        <td>@t.DNI<div class="small text-muted">@t.CUIL</div></td>
+                        <td>@(t.FechaNacimiento?.ToString("dd/MM/yyyy") ?? "-")<div class="small text-muted">@(t.Edad.HasValue ? $"{t.Edad} años" : "")</div></td>
+                        <td>@t.Sector<div class="small text-muted">@t.Puesto</div></td>
+                        <td>@(t.FechaIngreso?.ToString("dd/MM/yyyy") ?? "-")</td>
+                        <td><span class="badge @(t.Estado == "Activo" ? "bg-success" : t.Estado == "Licencia" ? "bg-info text-dark" : "bg-secondary")">@t.Estado</span></td>
+                        @if (puedeEditar)
+                        {
+                            <td class="text-nowrap">
+                                <a asp-action="Editar" asp-route-id="@t.Id" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>
+                                @if (t.Estado != "Inactivo")
+                                {
+                                    <form asp-action="DarDeBaja" method="post" class="d-inline" data-pedir-motivo="Motivo de la baja de @t.NombreCompleto:">
+                                        <input type="hidden" name="id" value="@t.Id" />
+                                        <input type="hidden" name="motivoBaja" value="" />
+                                        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-person-x"></i> Dar de baja</button>
+                                    </form>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

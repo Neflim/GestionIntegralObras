@@ -1,0 +1,181 @@
+@model GestionIntegralObras.Web.ViewModels.Viandas.ViandasJornadaViewModel
+@using GestionIntegralObras.Web.ViewModels.Viandas
+@{
+    ViewData["Title"] = "Control de Viandas";
+    var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Responsable de viandas");
+    var fecha = Model.Fecha.ToString("yyyy-MM-dd");
+    var jornada = Model.Jornada;
+    var editable = puedeEditar && jornada != null && !jornada.Cerrada;
+}
+
+<div class="card card-modern p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <form method="get" class="d-flex flex-wrap align-items-end gap-2">
+            <div>
+                <label class="form-label small">Día</label>
+                <input name="fecha" type="date" value="@fecha" class="form-control form-control-sm" data-enviar-al-cambiar />
+            </div>
+            <div>
+                <label class="form-label small">Turno</label>
+                <select name="turno" class="form-select form-select-sm" data-enviar-al-cambiar>
+                    @foreach (var t in ViandasJornadaViewModel.Turnos) { <option value="@t" selected="@(Model.Turno == t)">@t</option> }
+                </select>
+            </div>
+            <button class="btn btn-outline-primary btn-sm"><i class="bi bi-eye"></i> Ver</button>
+            <a asp-action="Index" class="btn btn-link btn-sm">Ir a hoy</a>
+        </form>
+
+        @if (jornada != null)
+        {
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge fs-6 @(jornada.Cerrada ? "bg-secondary" : "bg-success")">
+                    <i class="bi @(jornada.Cerrada ? "bi-lock" : "bi-unlock")"></i> @(jornada.Cerrada ? "Día cerrado" : "Día abierto")
+                </span>
+                <a asp-controller="Reportes" asp-action="ExportarExcel" asp-route-TipoReporte="ViandasDetalle" asp-route-FechaDesde="@fecha" asp-route-FechaHasta="@fecha" asp-route-Turno="@Model.Turno" class="btn btn-success btn-sm" data-descarga><i class="bi bi-file-earmark-excel"></i> Descargar Excel</a>
+                <a asp-controller="Reportes" asp-action="VerPdf" asp-route-TipoReporte="ViandasDetalle" asp-route-FechaDesde="@fecha" asp-route-FechaHasta="@fecha" asp-route-Turno="@Model.Turno" class="btn btn-danger btn-sm" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Ver PDF</a>
+            </div>
+        }
+    </div>
+</div>
+
+@if (jornada == null)
+{
+    <div class="card card-modern p-5 text-center">
+        <h5>Todavía no se inició el control de @Model.Turno.ToLower() del @Model.Fecha.ToString("dd/MM/yyyy")</h5>
+        @if (puedeEditar)
+        {
+            <p class="text-muted">Al iniciarlo se arma la lista con todos los trabajadores activos.</p>
+            <form asp-action="Iniciar" method="post">
+                <input type="hidden" name="fecha" value="@fecha" />
+                <input type="hidden" name="turno" value="@Model.Turno" />
+                <button class="btn btn-primary"><i class="bi bi-play-fill"></i> Iniciar control de viandas</button>
+            </form>
+        }
+    </div>
+}
+else
+{
+    <div class="row g-2 mb-3 text-center">
+        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Llegaron</div><div class="fs-3 fw-bold">@jornada.ViandasRecibidas</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Entregadas</div><div class="fs-3 fw-bold text-success">@Model.TotalEntregadas</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Falta marcar</div><div class="fs-3 fw-bold text-warning">@Model.TotalPendientes</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Sobran</div><div class="fs-3 fw-bold text-primary">@jornada.ViandasSobrantes</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted" title="Se entregaron más viandas de las que se cargaron como recibidas">Entregadas de más</div><div class="fs-3 fw-bold text-danger">@jornada.ViandasFaltantes</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Con problema</div><div class="fs-3 fw-bold text-danger">@Model.TotalIncidencias</div></div></div>
+    </div>
+
+    if (editable)
+    {
+        <div class="card card-modern p-3 mb-3">
+            <h6 class="fw-semibold">Paso 1: ¿Cuántas viandas llegaron?</h6>
+            <form asp-action="GuardarRecibidas" method="post" class="row g-2 align-items-end">
+                <input type="hidden" name="jornadaId" value="@jornada.Id" />
+                <input type="hidden" name="fecha" value="@fecha" />
+                <input type="hidden" name="turno" value="@Model.Turno" />
+                <div class="col-md-2"><label class="form-label small">Cantidad</label><input name="viandasRecibidas" type="number" min="0" max="10000" value="@jornada.ViandasRecibidas" class="form-control" required /></div>
+                <div class="col-md-7"><label class="form-label small">Observaciones del día</label><input name="observaciones" value="@jornada.Observaciones" maxlength="500" class="form-control" /></div>
+                <div class="col-md-3"><button class="btn btn-primary w-100"><i class="bi bi-save"></i> Guardar cantidad</button></div>
+            </form>
+        </div>
+
+        <div class="alert alert-light border small mb-3">
+            <strong>Paso 2: marque quién retiró su vianda.</strong>
+            <span class="d-block"><span class="badge bg-success">Entregada</span> la persona retiró la vianda (se guarda la hora).</span>
+            <span class="d-block"><span class="badge bg-secondary">No le corresponde</span> faltó o ese día no recibe vianda.</span>
+            <span class="d-block"><span class="badge bg-danger">Problema</span> pasó algo (vianda en mal estado, faltó, etc.). Primero escriba la nota.</span>
+            <span class="d-block"><span class="badge bg-light text-dark border">Deshacer</span> vuelve a dejarlo como pendiente.</span>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(jornada.Observaciones))
+    {
+        <div class="alert alert-light border small">Observaciones del día: @jornada.Observaciones</div>
+    }
+
+    <div class="card card-modern mb-3">
+        <div class="p-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="search" class="form-control form-control-sm buscador" placeholder="Buscar trabajador..." data-buscar="#tablaViandas" />
+                <div class="btn-group btn-group-sm" data-filtros="#tablaViandas">
+                    <button type="button" class="btn btn-outline-secondary active" data-filtro="">Todos (@Model.Entregas.Count)</button>
+                    <button type="button" class="btn btn-outline-secondary" data-filtro="Pendiente">Pendientes (@Model.TotalPendientes)</button>
+                    <button type="button" class="btn btn-outline-secondary" data-filtro="Entregada">Entregadas (@Model.TotalEntregadas)</button>
+                    <button type="button" class="btn btn-outline-secondary" data-filtro="NoCorresponde">No le corresponde (@Model.TotalNoCorresponde)</button>
+                    <button type="button" class="btn btn-outline-secondary" data-filtro="Incidencia">Problemas (@Model.TotalIncidencias)</button>
+                </div>
+            </div>
+            @if (editable && Model.TotalPendientes > 0)
+            {
+                <form asp-action="MarcarPendientes" method="post" data-confirmar="¿Marcar los @Model.TotalPendientes pendientes como ENTREGADAS?">
+                    <input type="hidden" name="jornadaId" value="@jornada.Id" />
+                    <input type="hidden" name="fecha" value="@fecha" />
+                    <input type="hidden" name="turno" value="@Model.Turno" />
+                    <button class="btn btn-outline-success btn-sm"><i class="bi bi-check2-all"></i> Marcar todos los pendientes como entregadas</button>
+                </form>
+            }
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="tablaViandas">
+                <thead class="table-light"><tr><th>Legajo</th><th>Trabajador</th><th>Estado actual</th><th>Hora</th><th>@(editable ? "Nota y acciones" : "Nota")</th></tr></thead>
+                <tbody>
+                    @foreach (var e in Model.Entregas)
+                    {
+                        var etiqueta = e.Estado == "NoCorresponde" ? "No le corresponde" : e.Estado == "Incidencia" ? "Problema" : e.Estado;
+                        var color = e.Estado == "Entregada" ? "bg-success" : e.Estado == "Incidencia" ? "bg-danger" : e.Estado == "NoCorresponde" ? "bg-secondary" : "bg-warning text-dark";
+                        <tr id="e@(e.Id)" data-estado="@e.Estado" data-texto="@($"{e.TrabajadorLegajo} {e.TrabajadorNombre}")">
+                            <td>@e.TrabajadorLegajo</td>
+                            <td class="fw-semibold">@e.TrabajadorNombre</td>
+                            <td><span class="badge @color">@etiqueta</span></td>
+                            <td>@(e.HoraEntrega?.ToString(@"hh\:mm") ?? "-")</td>
+                            <td>
+                                @if (editable)
+                                {
+                                    <form asp-action="MarcarEntrega" method="post" class="d-flex flex-wrap gap-1">
+                                        <input type="hidden" name="entregaId" value="@e.Id" />
+                                        <input type="hidden" name="fecha" value="@fecha" />
+                                        <input type="hidden" name="turno" value="@Model.Turno" />
+                                        <input name="observaciones" value="@e.Observaciones" maxlength="500" placeholder="Nota (opcional)" class="form-control form-control-sm nota" />
+                                        @* El primer botón es el que se usa al presionar Enter dentro de la nota: guarda sin cambiar el estado *@
+                                        <button name="estado" value="@e.Estado" class="btn btn-outline-primary btn-sm" title="Guardar solo la nota"><i class="bi bi-save"></i> Guardar nota</button>
+                                        <button name="estado" value="Entregada" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> Entregada</button>
+                                        <button name="estado" value="NoCorresponde" class="btn btn-outline-secondary btn-sm"><i class="bi bi-dash-circle"></i> No le corresponde</button>
+                                        <button name="estado" value="Incidencia" class="btn btn-outline-danger btn-sm"><i class="bi bi-exclamation-triangle"></i> Problema</button>
+                                        @if (e.Estado != "Pendiente")
+                                        {
+                                            <button name="estado" value="Pendiente" class="btn btn-light border btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Deshacer</button>
+                                        }
+                                    </form>
+                                }
+                                else
+                                {
+                                    @e.Observaciones
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    if (editable)
+    {
+        <div class="card card-modern p-3 d-flex flex-row flex-wrap justify-content-between align-items-center gap-2">
+            <div><strong>Paso 3: cerrar el día.</strong> <span class="text-muted small">Cuando termine. Después no se pueden hacer cambios (solo un administrador puede reabrirlo).</span></div>
+            <form asp-action="Cerrar" method="post" data-confirmar="¿Cerrar el día? Quedan @Model.TotalPendientes trabajador(es) sin marcar.">
+                <input type="hidden" name="jornadaId" value="@jornada.Id" />
+                <input type="hidden" name="fecha" value="@fecha" />
+                <input type="hidden" name="turno" value="@Model.Turno" />
+                <button class="btn btn-dark"><i class="bi bi-lock"></i> Cerrar el día</button>
+            </form>
+        </div>
+    }
+    else if (jornada.Cerrada && User.IsInRole("Administrador"))
+    {
+        <form asp-action="Reabrir" method="post" data-confirmar="¿Reabrir este día para hacer cambios?">
+            <input type="hidden" name="jornadaId" value="@jornada.Id" />
+            <input type="hidden" name="fecha" value="@fecha" />
+            <input type="hidden" name="turno" value="@Model.Turno" />
+            <button class="btn btn-outline-dark"><i class="bi bi-unlock"></i> Reabrir el día</button>
+        </form>
+    }
+}

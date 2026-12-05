@@ -1,0 +1,19 @@
+@model GestionIntegralObras.Web.ViewModels.Herramientas.DevolucionHerramientaFormViewModel
+@{ ViewData["Title"] = "Registrar Devolución"; }
+<div class="card card-modern p-4">
+    <p class="mb-3"><strong>Herramienta:</strong> @Model.Entrega?.HerramientaNombre | <strong>Trabajador:</strong> @Model.Entrega?.TrabajadorNombre | <strong>Pendiente:</strong> @Model.Entrega?.CantidadPendiente</p>
+    <form asp-action="Devolver" method="post" class="row g-3">
+        <input type="hidden" asp-for="EntregaHerramientaId" />
+        <div class="col-md-4"><label asp-for="CantidadDevuelta" class="form-label">Cantidad Devuelta</label><input asp-for="CantidadDevuelta" type="number" min="1" max="@Model.Entrega?.CantidadPendiente" class="form-control" /></div>
+        <div class="col-md-4">
+            <label asp-for="EstadoDevolucion" class="form-label">Estado</label>
+            <select asp-for="EstadoDevolucion" class="form-select">
+                <option value="BuenEstado">Buen Estado (Reingresa al stock)</option>
+                <option value="Danada">Dañada</option>
+                <option value="Perdida">Perdida (Descuenta del total)</option>
+            </select>
+        </div>
+        <div class="col-12"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control" rows="2"></textarea></div>
+        <div class="col-12"><button class="btn btn-success">Confirmar Devolución</button> <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
+    </form>
+</div>

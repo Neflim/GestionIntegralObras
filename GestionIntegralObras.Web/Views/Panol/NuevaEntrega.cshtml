@@ -1,0 +1,30 @@
+@model GestionIntegralObras.Web.ViewModels.Herramientas.EntregaHerramientaFormViewModel
+@{ ViewData["Title"] = "Nueva Entrega de Herramienta"; }
+<div class="card card-modern p-4">
+    <form asp-action="NuevaEntrega" method="post" class="row g-3">
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="col-md-6">
+            <label asp-for="HerramientaId" class="form-label">Herramienta</label>
+            <select asp-for="HerramientaId" class="form-select">
+                @foreach (var h in Model.HerramientasDisponibles) { <option value="@h.Id">@h.Codigo - @h.Nombre (Disp: @h.CantidadDisponible)</option> }
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="TrabajadorId" class="form-label">Trabajador Receptor</label>
+            <select asp-for="TrabajadorId" class="form-select">
+                @foreach (var t in Model.Trabajadores) { <option value="@t.Id">@t.Legajo - @t.NombreCompleto</option> }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="ObraId" class="form-label">Obra de Destino (Opcional)</label>
+            <select asp-for="ObraId" class="form-select">
+                <option value="">Depósito General</option>
+                @foreach (var o in Model.ObrasActivas) { <option value="@o.Id">@o.CodigoObra - @o.Nombre</option> }
+            </select>
+        </div>
+        <div class="col-md-4"><label asp-for="Cantidad" class="form-label"></label><input asp-for="Cantidad" type="number" min="1" class="form-control" /></div>
+        <div class="col-md-4"><label asp-for="EstadoInicial" class="form-label">Estado Inicial</label><input asp-for="EstadoInicial" class="form-control" /></div>
+        <div class="col-12"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control" rows="2"></textarea></div>
+        <div class="col-12"><button class="btn btn-primary">Confirmar Entrega</button> <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
+    </form>
+</div>

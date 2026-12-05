@@ -1,0 +1,63 @@
+@model List<GestionIntegralObras.Web.Models.Herramientas.EntregaHerramienta>
+@{
+    ViewData["Title"] = "Pañol: Entregas y Devoluciones";
+    var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Encargado de pañol");
+    var filtro = (string?)ViewBag.EstadoFiltro ?? "";
+    var filtros = new[]
+    {
+        ("", "Todas"),
+        ("ConPendiente", "Falta devolver"),
+        ("DevueltaParcial", "Devueltas en parte"),
+        ("DevueltaTotal", "Devueltas"),
+        ("Danada", "Con daños"),
+        ("Perdida", "Con pérdidas")
+    };
+}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+    <div class="d-flex flex-wrap gap-2">
+        <div class="btn-group btn-group-sm">
+            @foreach (var (valor, texto) in filtros)
+            {
+                <a asp-action="Index" asp-route-estado="@valor" class="btn btn-outline-secondary @(filtro == valor ? "active" : "")">@texto</a>
+            }
+        </div>
+        <input type="search" class="form-control form-control-sm buscador" placeholder="Buscar..." data-buscar="#tablaEntregas" />
+    </div>
+    @if (puedeEditar)
+    {
+        <a asp-action="NuevaEntrega" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Registrar entrega</a>
+    }
+</div>
+<div class="card card-modern">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="tablaEntregas">
+            <thead class="table-light"><tr><th>Fecha</th><th>Herramienta</th><th>Trabajador</th><th>Obra</th><th>Entregadas</th><th>Falta devolver</th><th>Estado</th><th>Acción</th></tr></thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-3">No hay entregas para este filtro.</td></tr>
+                }
+                @foreach (var e in Model)
+                {
+                    var etiqueta = e.EstadoEntrega == "DevueltaTotal" ? "Devuelta" : e.EstadoEntrega == "DevueltaParcial" ? "Devuelta en parte" : e.EstadoEntrega == "Danada" ? "Con daños" : e.EstadoEntrega == "Perdida" ? "Con pérdidas" : "Pendiente";
+                    var color = e.EstadoEntrega == "DevueltaTotal" ? "bg-success" : e.EstadoEntrega == "Pendiente" || e.EstadoEntrega == "DevueltaParcial" ? "bg-warning text-dark" : "bg-danger";
+                    <tr>
+                        <td>@e.FechaHoraEntrega.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@e.HerramientaCodigo - @e.HerramientaNombre</td>
+                        <td>@e.TrabajadorNombre</td>
+                        <td>@e.ObraNombre</td>
+                        <td>@e.Cantidad</td>
+                        <td class="fw-bold">@e.CantidadPendiente</td>
+                        <td><span class="badge @color">@etiqueta</span></td>
+                        <td>
+                            @if (puedeEditar && e.CantidadPendiente > 0)
+                            {
+                                <a asp-action="Devolver" asp-route-id="@e.Id" class="btn btn-outline-success btn-sm"><i class="bi bi-arrow-down-left-circle"></i> Registrar devolución</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

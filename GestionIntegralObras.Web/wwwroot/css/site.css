@@ -1,0 +1,126 @@
+:root {
+    --sidebar-width: 260px;
+    --sidebar-bg: #0f172a;
+    --sidebar-hover: #1e293b;
+    --accent: #2563eb;
+    --bg-body: #f1f5f9;
+}
+
+body {
+    background-color: var(--bg-body);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+}
+
+.wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: var(--sidebar-width);
+    background: var(--sidebar-bg);
+    color: #e2e8f0;
+    flex-shrink: 0;
+    transition: margin-left 0.25s ease;
+}
+
+.sidebar .brand {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.sidebar .nav-link {
+    color: #cbd5e1;
+    padding: 0.65rem 1.25rem;
+    font-size: 0.92rem;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    border-radius: 0.375rem;
+    margin: 0.15rem 0.6rem;
+}
+
+.sidebar .nav-link:hover, .sidebar .nav-link.active {
+    background: var(--sidebar-hover);
+    color: #ffffff;
+}
+
+.sidebar .nav-section {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    padding: 0.9rem 1.25rem 0.3rem;
+    font-weight: 600;
+}
+
+.main-content {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.topbar {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.75rem 1.5rem;
+}
+
+.kpi-card {
+    border: none;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    transition: transform 0.15s ease;
+}
+
+.kpi-card:hover {
+    transform: translateY(-2px);
+}
+
+.card-modern {
+    border: none;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+@media (max-width: 991.98px) {
+    .sidebar {
+        margin-left: calc(-1 * var(--sidebar-width));
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        z-index: 1045;
+    }
+    .sidebar.show {
+        margin-left: 0;
+    }
+}
+
+/* Campos cortos dentro de tablas y barras de filtros */
+.buscador {
+    width: 16rem;
+    max-width: 100%;
+}
+
+.nota {
+    width: 12rem;
+}
+
+/* Evita que la fila a la que se vuelve después de guardar quede pegada al borde */
+tr[id] {
+    scroll-margin-top: 6rem;
+}
+
+tr:target > td {
+    background-color: #e7f1ff;
+}
+
+.aviso-descarga {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    max-width: 22rem;
+    z-index: 1080;
+}
