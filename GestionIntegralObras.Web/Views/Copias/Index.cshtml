@@ -1,0 +1,28 @@
+@{
+    ViewData["Title"] = "Copias de seguridad";
+    var ultima = ViewBag.UltimaCopia as DateTime?;
+    var atrasada = ultima == null || ultima.Value < DateTime.Now.AddDays(-7);
+}
+
+<div class="card card-modern p-4" style="max-width: 720px;">
+    <div class="alert @(atrasada ? "alert-warning" : "alert-success")">
+        @if (ultima == null)
+        {
+            <span><i class="bi bi-exclamation-triangle me-1"></i> Todavía no se descargó ninguna copia.</span>
+        }
+        else
+        {
+            <span><i class="bi @(atrasada ? "bi-exclamation-triangle" : "bi-check-circle") me-1"></i> Última copia descargada: <strong>@ultima.Value.ToString("dd/MM/yyyy HH:mm")</strong></span>
+        }
+    </div>
+    <p>La copia es un archivo ZIP con todos los datos del sistema:</p>
+    <ul>
+        <li><strong>restaurar.sql</strong>: para volver a armar la base de datos completa.</li>
+        <li><strong>datos.xlsx</strong>: los datos para consultar en Excel.</li>
+        <li><strong>LEEME.txt</strong>: los pasos para restaurar.</li>
+    </ul>
+    <p class="small text-muted">Descargala al menos una vez por semana y guardala fuera del servidor (en tu PC o en un disco externo). Contiene datos personales: no la compartas.</p>
+    <form asp-action="Descargar" method="post">
+        <button class="btn btn-primary" data-descarga><i class="bi bi-download"></i> Descargar copia de seguridad</button>
+    </form>
+</div>

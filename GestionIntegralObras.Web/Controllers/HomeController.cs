@@ -26,8 +26,8 @@ namespace GestionIntegralObras.Web.Controllers
         [AllowAnonymous]
         public IActionResult Error()
         {
-            // Solo se detallan los problemas de base de datos; el resto queda en el registro del servidor
-            if (HttpContext.Features.Get<IExceptionHandlerFeature>()?.Error is SqlException ex)
+            // Solo el administrador ve el detalle de los problemas de base de datos; el resto queda en el registro del servidor
+            if (User.IsInRole("Administrador") && HttpContext.Features.Get<IExceptionHandlerFeature>()?.Error is SqlException ex)
                 ViewBag.Detalle = MensajesError.Obtener(ex);
             return View();
         }

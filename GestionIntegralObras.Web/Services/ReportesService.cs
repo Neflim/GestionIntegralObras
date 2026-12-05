@@ -3,6 +3,7 @@ using ClosedXML.Excel;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using GestionIntegralObras.Web.Services.Interfaces;
 using GestionIntegralObras.Web.ViewModels.Reportes;
+using GestionIntegralObras.Web.ViewModels.Viandas;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -11,7 +12,8 @@ namespace GestionIntegralObras.Web.Services
 {
     public class ReportesService : IReportesService
     {
-        private static readonly string[] ColumnasNumericas = { "Recibidas", "Entregadas", "Sobrantes", "Faltantes", "Cantidad", "Pendiente", "Edad" };
+        private static readonly string[] ColumnasNumericas = { "Recibidas", "Entregadas", "Sobrantes", "Faltantes", "Cantidad", "Pendiente", "Edad",
+            "Desayuno", "Almuerzo", "Merienda", "Cena", "Total", "Días", "No corresponde", "Problemas", "Sin marcar" };
         private static readonly string[] ColumnasAnchas = { "Apellido y nombre", "Trabajador", "Herramienta", "Material", "Nota" };
 
         private readonly IPersonalRepository _personalRepo;
@@ -57,6 +59,7 @@ namespace GestionIntegralObras.Web.Services
             filtro.Columnas = new();
             filtro.Filas = new();
             filtro.Error = null;
+            filtro.TieneFilaTotal = false;
 
             if (!ReporteFiltroViewModel.Tipos.ContainsKey(filtro.TipoReporte ?? ""))
                 filtro.TipoReporte = "Asistencias";
@@ -89,6 +92,10 @@ namespace GestionIntegralObras.Web.Services
                         var estado = e.Estado == "NoCorresponde" ? "No le corresponde" : e.Estado == "Incidencia" ? "Problema" : e.Estado;
                         filtro.Filas.Add(new() { e.Fecha.ToString("dd/MM/yyyy"), e.Turno, e.TrabajadorLegajo, e.TrabajadorNombre, estado, e.HoraEntrega?.ToString(@"hh\:mm") ?? "-", e.Observaciones ?? "" });
                     }
+                    break;
+
+                case "ViandasMensual":
+                    await CargarResumenMensualAsync(filtro);
                     break;
 
                 case "Personal":
@@ -124,6 +131,55 @@ namespace GestionIntegralObras.Web.Services
             return filtro;
         }
 
+        /// <summary>Una fila por trabajador con las viandas del mes, y una fila final con las sumas.</summary>
+        private async Task CargarResumenMensualAsync(ReporteFiltroViewModel filtro)
+        {
+            if (!DateTime.TryParseExact(filtro.Mes, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var inicio))
+                inicio = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+
+            filtro.Mes = inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            filtro.FechaDesde = inicio;
+            filtro.FechaHasta = inicio.AddMonths(1).AddDays(-1);
+            filtro.Turno = null;
+
+            var turnos = ViandasJornadaViewModel.Turnos;
+            filtro.Columnas = new() { "Legajo", "Trabajador", "Sector" };
+            filtro.Columnas.AddRange(turnos);
+            filtro.Columnas.AddRange(new[] { "Total", "Días", "No corresponde", "Problemas", "Sin marcar" });
+
+            var entregas = await _viandasRepo.ObtenerDetalleEntregasAsync(filtro.FechaDesde, filtro.FechaHasta);
+            if (entregas.Count == 0) return;
+
+            var porTrabajador = entregas
+                .GroupBy(e => e.TrabajadorId)
+                .OrderBy(g => g.First().TrabajadorNombre, StringComparer.CurrentCultureIgnoreCase);
+
+            foreach (var grupo in porTrabajador)
+            {
+                var primero = grupo.First();
+                var entregadas = grupo.Where(e => e.Estado == "Entregada").ToList();
+                var fila = new List<string> { primero.TrabajadorLegajo, primero.TrabajadorNombre, primero.TrabajadorSector };
+                fila.AddRange(turnos.Select(t => entregadas.Count(e => e.Turno == t).ToString()));
+                fila.Add(entregadas.Count.ToString());
+                fila.Add(entregadas.Select(e => e.Fecha.Date).Distinct().Count().ToString());
+                fila.Add(grupo.Count(e => e.Estado == "NoCorresponde").ToString());
+                fila.Add(grupo.Count(e => e.Estado == "Incidencia").ToString());
+                fila.Add(grupo.Count(e => e.Estado == "Pendiente").ToString());
+                filtro.Filas.Add(fila);
+            }
+
+            var todasEntregadas = entregas.Where(e => e.Estado == "Entregada").ToList();
+            var total = new List<string> { "", "TOTAL", "" };
+            total.AddRange(turnos.Select(t => todasEntregadas.Count(e => e.Turno == t).ToString()));
+            total.Add(todasEntregadas.Count.ToString());
+            total.Add(""); // los días no se suman entre trabajadores
+            total.Add(entregas.Count(e => e.Estado == "NoCorresponde").ToString());
+            total.Add(entregas.Count(e => e.Estado == "Incidencia").ToString());
+            total.Add(entregas.Count(e => e.Estado == "Pendiente").ToString());
+            filtro.Filas.Add(total);
+            filtro.TieneFilaTotal = true;
+        }
+
         public byte[] ExportarAExcel(ReporteFiltroViewModel reporte)
         {
             using var workbook = new XLWorkbook();
@@ -152,8 +208,10 @@ namespace GestionIntegralObras.Web.Services
             }
 
             ws.SheetView.FreezeRows(1);
-            if (reporte.Filas.Count > 0)
-                ws.Range(1, 1, reporte.Filas.Count + 1, reporte.Columnas.Count).SetAutoFilter();
+            if (reporte.CantidadRegistros > 0)
+                ws.Range(1, 1, reporte.CantidadRegistros + 1, reporte.Columnas.Count).SetAutoFilter();
+            if (reporte.TieneFilaTotal)
+                ws.Row(reporte.Filas.Count + 1).Style.Font.Bold = true;
             ws.Columns().AdjustToContents();
 
             using var ms = new MemoryStream();
@@ -170,7 +228,9 @@ namespace GestionIntegralObras.Web.Services
                 : "Situación actual";
             if (!string.IsNullOrWhiteSpace(reporte.Turno) && reporte.TipoReporte.StartsWith("Viandas"))
                 subtitulo += $" | Turno: {reporte.Turno}";
-            subtitulo += $" | {reporte.Filas.Count} registro(s) | Generado: {DateTime.Now:dd/MM/yyyy HH:mm}";
+            if (reporte.TipoReporte == "ViandasMensual")
+                subtitulo = $"Mes: {ReporteFiltroViewModel.NombreMes(reporte.FechaDesde)}";
+            subtitulo += $" | {reporte.CantidadRegistros} registro(s) | Generado: {DateTime.Now:dd/MM/yyyy HH:mm}";
 
             var doc = Document.Create(container =>
             {
@@ -207,10 +267,15 @@ namespace GestionIntegralObras.Web.Services
                                     header.Cell().Background(Colors.Blue.Darken3).Padding(4).Text(col).SemiBold().FontColor(Colors.White);
                             });
 
-                            foreach (var fila in reporte.Filas)
+                            for (int f = 0; f < reporte.Filas.Count; f++)
                             {
-                                foreach (var valor in fila)
-                                    table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(valor ?? "");
+                                var esTotal = reporte.TieneFilaTotal && f == reporte.Filas.Count - 1;
+                                foreach (var valor in reporte.Filas[f])
+                                {
+                                    var celda = table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2);
+                                    if (esTotal) celda.Background(Colors.Grey.Lighten3).Padding(4).Text(valor ?? "").SemiBold();
+                                    else celda.Padding(4).Text(valor ?? "");
+                                }
                             }
                         });
                     }

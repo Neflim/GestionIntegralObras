@@ -1,0 +1,34 @@
+@{ ViewData["Title"] = "Importar trabajadores"; }
+
+<div class="card card-modern p-4 mb-3" style="max-width: 760px;">
+    <p>Subí la lista en <strong>Excel (.xlsx)</strong> o en <strong>PDF</strong>. Antes de guardar vas a ver una vista previa para revisarla.</p>
+    <p class="small text-muted mb-3">
+        Excel es lo más confiable. El PDF tiene que tener texto (no sirve una foto o un escaneo), con un trabajador por renglón y su DNI o CUIL.
+    </p>
+    <form asp-action="Importar" method="post" enctype="multipart/form-data" class="row g-3">
+        <div class="col-12">
+            <label class="form-label">Archivo (hasta 5 MB)</label>
+            <input type="file" name="archivo" accept=".xlsx,.pdf" class="form-control" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Fechas escritas como</label>
+            <select name="ordenFecha" class="form-select">
+                <option value="dia">Día/mes/año</option>
+                <option value="mes">Mes/día/año</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Sector (si no figura)</label>
+            <input name="sector" value="Obra" maxlength="80" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Puesto (si no figura)</label>
+            <input name="puesto" value="Obrero" maxlength="80" class="form-control" />
+        </div>
+        <div class="col-12 d-flex flex-wrap gap-2">
+            <button class="btn btn-primary"><i class="bi bi-eye"></i> Revisar archivo</button>
+            <a asp-action="Plantilla" class="btn btn-outline-success" data-descarga><i class="bi bi-file-earmark-excel"></i> Descargar planilla modelo</a>
+            <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
+        </div>
+    </form>
+</div>

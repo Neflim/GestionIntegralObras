@@ -31,6 +31,7 @@ namespace GestionIntegralObras.Web.ViewModels.Reportes
             ["Asistencias"] = "Asistencias",
             ["Viandas"] = "Viandas: totales por día",
             ["ViandasDetalle"] = "Viandas: detalle por trabajador",
+            ["ViandasMensual"] = "Viandas: resumen mensual por trabajador",
             ["Personal"] = "Listado de personal",
             ["HerramientasPrestadas"] = "Entregas de herramientas",
             ["StockBajo"] = "Materiales con bajo stock",
@@ -49,6 +50,16 @@ namespace GestionIntegralObras.Web.ViewModels.Reportes
         public List<string> Columnas { get; set; } = new();
         public List<List<string>> Filas { get; set; } = new();
         public string? Error { get; set; }
+
+        /// <summary>Mes del resumen mensual, con formato aaaa-mm.</summary>
+        public string? Mes { get; set; }
+        /// <summary>La última fila es la suma de las anteriores y no cuenta como registro.</summary>
+        public bool TieneFilaTotal { get; set; }
+        public int CantidadRegistros => TieneFilaTotal && Filas.Count > 0 ? Filas.Count - 1 : Filas.Count;
+
+        private static readonly string[] NombresMeses = { "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" };
+
+        public static string NombreMes(DateTime fecha) => $"{NombresMeses[fecha.Month - 1]} {fecha.Year}";
 
         public string Titulo => Tipos.TryGetValue(TipoReporte ?? "", out var titulo) ? titulo : "Reporte";
         public bool UsaFechas => TipoReporte != "StockBajo" && TipoReporte != "Personal";

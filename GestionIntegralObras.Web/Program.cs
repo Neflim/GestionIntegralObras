@@ -1,7 +1,9 @@
 using GestionIntegralObras.Web.Data;
+using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Repositories;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using GestionIntegralObras.Web.Services;
+using GestionIntegralObras.Web.Services.Importacion;
 using GestionIntegralObras.Web.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
@@ -34,6 +36,15 @@ builder.Services.AddScoped<IObrasService, ObrasService>();
 builder.Services.AddScoped<IViandasService, ViandasService>();
 builder.Services.AddScoped<IReportesService, ReportesService>();
 
+// Protección del ingreso (un solo contador para toda la aplicación)
+builder.Services.AddSingleton<ProtectorIngreso>();
+
+// Copias de seguridad
+builder.Services.AddScoped<CopiaSeguridadService>();
+
+// Importación de trabajadores desde Excel o PDF
+builder.Services.AddScoped<ImportadorTrabajadores>();
+
 // Autenticación por Cookies y Autorización por Roles
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -42,6 +53,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/Usuarios/AccesoDenegado";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Events.OnValidatePrincipal = ValidadorSesion.ValidarAsync;
     });
 
 builder.Services.AddAuthorization();
@@ -55,11 +69,37 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Cabeceras básicas de protección del navegador
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+    context.Response.Headers["Referrer-Policy"] = "same-origin";
+    await next(context);
+});
+
 app.UseStaticFiles();
 
 app.UseRouting();
 
 app.UseAuthentication();
+
+// Quien entró con la contraseña inicial no puede usar el sistema hasta cambiarla
+app.Use(async (context, next) =>
+{
+    var ruta = context.Request.Path;
+    if (context.User.HasClaim(c => c.Type == SeguridadIngreso.ClaimCambiarClave)
+        && !ruta.StartsWithSegments("/Usuarios/CambiarPassword")
+        && !ruta.StartsWithSegments("/Usuarios/Logout")
+        && !ruta.StartsWithSegments("/Home/Error"))
+    {
+        context.Response.Redirect($"{context.Request.PathBase}/Usuarios/CambiarPassword");
+        return;
+    }
+    await next(context);
+});
+
 app.UseAuthorization();
 
 app.MapControllerRoute(

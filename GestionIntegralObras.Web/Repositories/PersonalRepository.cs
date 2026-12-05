@@ -55,10 +55,29 @@ namespace GestionIntegralObras.Web.Repositories
         public async Task<int> CrearAsync(Trabajador t)
         {
             using var conn = await _conexion.AbrirConexionAsync();
+            using var cmd = ComandoAlta(conn, null, t);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+
+        /// <summary>Alta de varios trabajadores a la vez: si uno falla no se guarda ninguno.</summary>
+        public async Task CrearVariosAsync(List<Trabajador> trabajadores)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            foreach (var t in trabajadores)
+            {
+                using var cmd = ComandoAlta(conn, tx, t);
+                await cmd.ExecuteScalarAsync();
+            }
+            tx.Commit();
+        }
+
+        private static SqlCommand ComandoAlta(SqlConnection conn, SqlTransaction? tx, Trabajador t)
+        {
             var sql = @"INSERT INTO dbo.Trabajadores (Nombre, Apellido, DNI, Legajo, Sector, Puesto, FechaIngreso, Estado, Observaciones, CUIL, FechaNacimiento)
                         OUTPUT INSERTED.Id
                         VALUES (@Nombre, @Apellido, @DNI, @Legajo, @Sector, @Puesto, @FechaIngreso, @Estado, @Observaciones, @CUIL, @FechaNacimiento)";
-            using var cmd = new SqlCommand(sql, conn);
+            var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@Nombre", t.Nombre);
             cmd.Parameters.AddWithValue("@Apellido", t.Apellido);
             cmd.Parameters.AddWithValue("@DNI", t.DNI);
@@ -70,7 +89,7 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@FechaNacimiento", (object?)t.FechaNacimiento?.Date ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Estado", t.Estado);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)t.Observaciones ?? DBNull.Value);
-            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            return cmd;
         }
 
         public async Task ActualizarAsync(Trabajador t)

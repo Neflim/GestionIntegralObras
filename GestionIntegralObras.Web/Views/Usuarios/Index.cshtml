@@ -2,6 +2,14 @@
 @{
     ViewData["Title"] = "Gestión de Usuarios";
     var miId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var conClaveInicial = ViewBag.ConClaveInicial as HashSet<int> ?? new HashSet<int>();
+}
+@if (conClaveInicial.Count > 0)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-shield-exclamation me-1"></i>
+        @conClaveInicial.Count usuario(s) activo(s) todavía usan la contraseña inicial. Antes de publicar la aplicación, cambiales la contraseña o desactivalos.
+    </div>
 }
 <div class="card card-modern p-3 mb-4">
     <h6 class="fw-semibold mb-3">Nuevo Usuario</h6>
@@ -31,7 +39,10 @@
                     var soyYo = u.Id.ToString() == miId;
                     <tr>
                         <td>@u.NombreCompleto</td>
-                        <td>@u.NombreUsuario</td>
+                        <td>
+                            @u.NombreUsuario
+                            @if (conClaveInicial.Contains(u.Id)) { <span class="badge bg-warning text-dark">Contraseña inicial</span> }
+                        </td>
                         <td>@u.Email</td>
                         <td><span class="badge bg-secondary">@u.RolNombre</span></td>
                         <td><span class="badge @(u.Activo ? "bg-success" : "bg-danger")">@(u.Activo ? "Activo" : "Inactivo")</span></td>
