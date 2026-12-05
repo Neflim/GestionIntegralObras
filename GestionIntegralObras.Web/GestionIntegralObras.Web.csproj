@@ -13,6 +13,14 @@
     <PackageReference Include="ClosedXML" Version="0.104.2" />
     <PackageReference Include="QuestPDF" Version="2024.10.2" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <!-- Al compilar descarga Bootstrap y sus íconos a wwwroot/lib (ver libman.json) -->
+    <PackageReference Include="Microsoft.Web.LibraryManager.Build" Version="2.1.175" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- La aplicación usa la estructura de la base para armar las copias de seguridad -->
+    <EmbeddedResource Include="Database\Esquema.sql" LogicalName="Esquema.sql" />
   </ItemGroup>
 
 </Project>

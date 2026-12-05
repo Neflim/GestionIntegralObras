@@ -13,13 +13,14 @@ El proyecto implementa una arquitectura **MVC con separación estricta por capas
 - **Repositories/**: Acceso a datos con **ADO.NET puro**, consultas SQL 100% parametrizadas y **transacciones SQL (`SqlTransaction` + `UPDLOCK`)** para garantizar integridad en inventario de herramientas, materiales y viandas.
 - **Services/**: Reglas de negocio, validaciones, auditoría y exportación a **Excel (`ClosedXML`)** y **PDF (`QuestPDF`)**.
 - **Views/ y wwwroot/**: Interfaz responsive con **Bootstrap 5**, Bootstrap Icons, CSS personalizado, JavaScript y logotipo corporativo editable en `wwwroot/images/logo-empresa.svg`.
-- **Database/**: Scripts SQL (`BaseDeDatosDemo.sql` y `RestablecerAdmin.sql`).
+- **Database/**: Scripts SQL (`BaseDeDatosDemo.sql`, `RestablecerAdmin.sql` y `Esquema.sql`, que la aplicación usa para armar las copias de seguridad).
 
 ## Requisitos Previos
 
 - **Visual Studio 2022** (v17.8 o superior) con carga de trabajo *Desarrollo de ASP.NET y web*.
 - **.NET 8 SDK**.
 - **Microsoft SQL Server** (Express, Developer o Standard) y SQL Server Management Studio (SSMS).
+- **Internet en la primera compilación**: se descargan los paquetes NuGet y Bootstrap (ver *Uso sin internet*).
 
 ## Instalación y Puesta en Marcha
 
@@ -30,7 +31,7 @@ El proyecto implementa una arquitectura **MVC con separación estricta por capas
 
 ## Acceso
 
-Los usuarios de prueba usan la contraseña **`Admin123!`**. Cambiala después del primer ingreso con el botón **Mi contraseña** (arriba a la derecha).
+Los usuarios de prueba usan la contraseña **`Admin123!`**. En el primer ingreso el sistema obliga a cambiarla por una propia.
 
 | Usuario | Rol |
 | :--- | :--- |
@@ -41,7 +42,32 @@ Los usuarios de prueba usan la contraseña **`Admin123!`**. Cambiala después de
 | `viandas` | Responsable de viandas |
 | `supervisor` | Supervisor |
 
-Si se pierde la contraseña del administrador, ejecutar `Database/RestablecerAdmin.sql`: vuelve a dejarla en `Admin123!`.
+Si se pierde la contraseña del administrador, ejecutar `Database/RestablecerAdmin.sql`: vuelve a dejarla en `Admin123!` (al entrar pide cambiarla).
+
+## Seguridad de ingreso
+
+- Quien entra con la contraseña inicial no puede usar el sistema hasta cambiarla.
+- Después de 5 intentos fallidos con un usuario desde un mismo equipo hay que esperar 15 minutos (el tope por equipo es de 30). El contador se reinicia si se reinicia la aplicación.
+- Si a un usuario se le cambia la contraseña o el rol, o se lo desactiva, sus sesiones abiertas dejan de valer.
+- En **Usuarios** (solo administrador) se marca quién sigue con la contraseña inicial.
+
+## Copias de seguridad
+
+En **Administración > Copias de seguridad** el administrador descarga un ZIP con:
+
+- `restaurar.sql`: vuelve a armar la base completa. Se ejecuta en una base **nueva y vacía**.
+- `datos.xlsx`: los datos para consultar en Excel (sin contraseñas).
+- `LEEME.txt`: los pasos para restaurar.
+
+Conviene descargarla al menos una vez por semana, probar una restauración y, además, activar las copias que ofrezca el hosting. El ZIP contiene datos personales: no subirlo a GitHub ni compartirlo.
+
+## Importar trabajadores
+
+En **Personal > Importar desde Excel o PDF**:
+
+- **Excel (.xlsx)**: lo más confiable. Hay una planilla modelo para descargar. Necesita apellido y nombre, y DNI o CUIL.
+- **PDF**: debe tener texto (no una foto o escaneo), con un trabajador por renglón.
+- Antes de guardar se muestra una vista previa. Los que ya están cargados se omiten y los datos dudosos quedan anotados como `REVISAR` en las observaciones.
 
 ## Uso rápido de Viandas
 
@@ -49,6 +75,14 @@ Si se pierde la contraseña del administrador, ejecutar `Database/RestablecerAdm
 2. Cargar cuántas viandas llegaron.
 3. Por cada trabajador: **Entregada**, **No le corresponde** o **Problema** (requiere nota). **Deshacer** lo vuelve a pendiente.
 4. Al terminar, **Cerrar el día**. Solo un administrador puede reabrirlo.
+
+## Resumen mensual de viandas
+
+En **Reportes** elegir *Viandas: resumen mensual por trabajador* (o el botón **Resumen del mes** en Viandas). Muestra por persona las viandas entregadas por turno, el total y los días, y se puede descargar en Excel o PDF.
+
+## Uso sin internet
+
+Al compilar, `libman.json` descarga Bootstrap y sus íconos a `wwwroot/lib`. Desde ese momento la aplicación usa esa copia local. Si la carpeta no existe, los toma de internet.
 
 ## Exportar a PDF y Excel
 
@@ -59,3 +93,13 @@ En **Reportes** se elige el reporte y los filtros, y después **Ver en pantalla*
 1. En Visual Studio, clic derecho sobre `GestionIntegralObras.Web` > **Publicar**.
 2. Seleccionar destino **Carpeta** o **IIS**, configuración **Release**, marco **net8.0**.
 3. Asegurarse de tener instalado el **ASP.NET Core 8.0 Hosting Bundle** en el servidor IIS y configurar la cadena de conexión de producción en `appsettings.json` o variables de entorno.
+
+### Antes de publicar en internet
+
+- **Cambiar la contraseña de todos los usuarios, o desactivar los que no se usen, antes de que la dirección sea accesible.** `Admin123!` es conocida: el primero que entre con ella puede quedarse con la cuenta.
+- Compilar una vez en la PC y comprobar que exista `wwwroot/lib` antes de publicar.
+- Usar **HTTPS** (certificado del hosting).
+- Configurar la cadena de conexión del servidor con la variable de entorno `ConnectionStrings__DefaultConnection`, sin guardar contraseñas en el repositorio.
+- Revisar la zona horaria del servidor: la fecha de "hoy" y las horas salen de su reloj.
+- .NET 8 dejó de tener soporte el 10/11/2026: conviene pasar a .NET 10 antes de publicar.
+- No usar la base de demostración como base real.

@@ -42,6 +42,7 @@
         <a asp-controller="Reportes" asp-action="VerPdf" asp-route-TipoReporte="Personal" asp-route-EstadoTrabajador="@estadoReporte" class="btn btn-danger btn-sm" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Ver PDF</a>
         @if (puedeEditar)
         {
+            <a asp-action="Importar" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-in-down"></i> Importar desde Excel o PDF</a>
             <a asp-action="Crear" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nuevo trabajador</a>
         }
     </div>

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Models.Usuarios;
 using GestionIntegralObras.Web.Repositories.Interfaces;
+using GestionIntegralObras.Web.Services;
 using GestionIntegralObras.Web.ViewModels.Usuarios;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -13,15 +14,20 @@ namespace GestionIntegralObras.Web.Controllers
 {
     public class UsuariosController : BaseController
     {
-        private const string HashProvisorio = "$2a$11$KIXQ4/8v4H2E7Q7L8X9Z2eJ1k9W8Y7X6V5U4T3S2R1Q0P9O8N7M6";
-
         private readonly IUsuariosRepository _repo;
         private readonly IAsistenciaRepository _auditoria;
+        private readonly ProtectorIngreso _protector;
+        private readonly IWebHostEnvironment _entorno;
+        private readonly ILogger<UsuariosController> _logger;
 
-        public UsuariosController(IUsuariosRepository repo, IAsistenciaRepository auditoria)
+        public UsuariosController(IUsuariosRepository repo, IAsistenciaRepository auditoria,
+            ProtectorIngreso protector, IWebHostEnvironment entorno, ILogger<UsuariosController> logger)
         {
             _repo = repo;
             _auditoria = auditoria;
+            _protector = protector;
+            _entorno = entorno;
+            _logger = logger;
         }
 
         [AllowAnonymous]
@@ -34,40 +40,49 @@ namespace GestionIntegralObras.Web.Controllers
         {
             if (!ModelState.IsValid) return View(vm);
 
-            Usuario? usuario;
-            try
+            var nombre = vm.NombreUsuario.Trim();
+            var equipo = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "desconocido";
+            if (!_protector.RegistrarIntento(nombre, equipo, out var espera))
             {
-                usuario = await _repo.ObtenerPorNombreUsuarioAsync(vm.NombreUsuario.Trim());
-            }
-            catch (SqlException ex)
-            {
-                ModelState.AddModelError(string.Empty, "No se pudo conectar con la base de datos. Verifique que SQL Server esté encendido y que exista la base indicada en appsettings.json. Detalle: " + ex.Message);
+                var minutos = Math.Max(1, (int)Math.Ceiling(espera.TotalMinutes));
+                ModelState.AddModelError(string.Empty, $"Demasiados intentos fallidos. Esperá {minutos} minuto(s) y volvé a probar.");
                 return View(vm);
             }
 
-            if (usuario == null || !usuario.Activo || !await VerificarPasswordAsync(usuario, vm.Password))
+            Usuario? usuario;
+            bool claveCorrecta;
+            try
             {
+                usuario = await _repo.ObtenerPorNombreUsuarioAsync(nombre);
+                claveCorrecta = usuario != null && usuario.Activo && await VerificarPasswordAsync(usuario, vm.Password);
+            }
+            catch (SqlException ex)
+            {
+                _protector.Descartar(nombre, equipo);
+                _logger.LogError(ex, "No se pudo conectar con la base de datos al ingresar");
+                // El detalle técnico solo se muestra mientras se desarrolla, nunca en la página publicada
+                var detalle = _entorno.IsDevelopment() ? " Detalle: " + ex.Message : "";
+                ModelState.AddModelError(string.Empty, "No se pudo conectar con la base de datos. Verifique que SQL Server esté encendido y que exista la base indicada en appsettings.json." + detalle);
+                return View(vm);
+            }
+
+            if (usuario == null || !claveCorrecta)
+            {
+                _logger.LogWarning("Ingreso fallido del usuario {Usuario} desde {Equipo}", nombre, equipo);
                 ModelState.AddModelError(string.Empty, "Usuario o contraseña incorrectos.");
                 return View(vm);
             }
 
+            _protector.IngresoCorrecto(nombre, equipo);
             await _repo.ActualizarUltimoAccesoAsync(usuario.Id);
 
-            var claims = new List<Claim>
-            {
-                new(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
-                new(ClaimTypes.Name, usuario.NombreCompleto),
-                new(ClaimTypes.Role, usuario.RolNombre),
-                new("Usuario", usuario.NombreUsuario)
-            };
-
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var debeCambiarClave = vm.Password == SeguridadIngreso.ClaveInicial;
             await HttpContext.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
-                new ClaimsPrincipal(identity),
+                SeguridadIngreso.CrearPrincipal(usuario, debeCambiarClave),
                 new AuthenticationProperties { IsPersistent = vm.Recordarme });
 
-            return RedirectToAction("Index", "Home");
+            return debeCambiarClave ? RedirectToAction(nameof(CambiarPassword)) : RedirectToAction("Index", "Home");
         }
 
         [Authorize]
@@ -85,6 +100,7 @@ namespace GestionIntegralObras.Web.Controllers
         {
             ViewBag.Roles = await _repo.ObtenerRolesAsync();
             var usuarios = await _repo.ObtenerTodosAsync();
+            ViewBag.ConClaveInicial = usuarios.Where(u => u.Activo && SeguridadIngreso.UsaClaveInicial(u)).Select(u => u.Id).ToHashSet();
             return View(usuarios);
         }
 
@@ -170,8 +186,20 @@ namespace GestionIntegralObras.Web.Controllers
                     ModelState.AddModelError(string.Empty, "La contraseña actual no es correcta.");
                     return View(vm);
                 }
-                await _repo.ActualizarPasswordHashAsync(usuario.Id, BCrypt.Net.BCrypt.HashPassword(vm.PasswordNueva));
+                ValidarPasswordNueva(vm.PasswordNueva);
+                if (vm.PasswordNueva == vm.PasswordActual)
+                    throw new InvalidOperationException("La contraseña nueva tiene que ser distinta de la actual.");
+
+                usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(vm.PasswordNueva);
+                await _repo.ActualizarPasswordHashAsync(usuario.Id, usuario.PasswordHash);
                 await AuditarAsync("Contraseña", usuario.Id, "Cambio de contraseña propia");
+
+                // Se renueva esta sesión; las abiertas en otros equipos dejan de valer
+                var sesion = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                await HttpContext.SignInAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme,
+                    SeguridadIngreso.CrearPrincipal(usuario, false),
+                    new AuthenticationProperties { IsPersistent = sesion.Properties?.IsPersistent ?? false });
                 TempData["Exito"] = "Contraseña cambiada. Úsela la próxima vez que ingrese.";
                 return RedirectToAction("Index", "Home");
             }
@@ -185,10 +213,11 @@ namespace GestionIntegralObras.Web.Controllers
         private async Task<bool> VerificarPasswordAsync(Usuario usuario, string password)
         {
             // Los scripts SQL dejan un hash provisorio: en el primer ingreso se reemplaza por uno real
-            if (usuario.PasswordHash == HashProvisorio)
+            if (usuario.PasswordHash == SeguridadIngreso.HashProvisorio)
             {
-                if (password != "Admin123!") return false;
-                await _repo.ActualizarPasswordHashAsync(usuario.Id, BCrypt.Net.BCrypt.HashPassword(password));
+                if (password != SeguridadIngreso.ClaveInicial) return false;
+                usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
+                await _repo.ActualizarPasswordHashAsync(usuario.Id, usuario.PasswordHash);
                 return true;
             }
             try
@@ -205,6 +234,8 @@ namespace GestionIntegralObras.Web.Controllers
         {
             if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
                 throw new InvalidOperationException("La contraseña debe tener al menos 8 caracteres.");
+            if (password.Equals(SeguridadIngreso.ClaveInicial, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Esa es la contraseña inicial del sistema. Elegí otra.");
         }
 
         private Task AuditarAsync(string accion, int usuarioAfectadoId, string detalle)

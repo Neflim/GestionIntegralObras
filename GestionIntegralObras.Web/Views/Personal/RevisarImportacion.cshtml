@@ -1,0 +1,83 @@
+@model GestionIntegralObras.Web.ViewModels.Personal.ImportacionViewModel
+@{
+    ViewData["Title"] = "Revisar importación";
+    var listos = Model.Filas.Count(f => f.SePuedeImportar);
+    var conAvisos = Model.Filas.Count(f => f.SePuedeImportar && f.Avisos.Count > 0);
+    var yaCargados = Model.Filas.Count(f => f.YaCargado);
+    var conErrores = Model.Filas.Count(f => !f.YaCargado && f.Errores.Count > 0);
+}
+
+<div class="alert alert-info">
+    <strong>@Model.NombreArchivo</strong>: se encontraron @Model.Filas.Count trabajador(es).
+    @listos se pueden importar (@conAvisos con datos para revisar), @yaCargados ya estaban cargados y @conErrores tienen errores.
+    <strong>Todavía no se guardó nada.</strong>
+</div>
+
+<form asp-action="ConfirmarImportacion" method="post">
+    <input type="hidden" name="datos" value="@Model.Datos" />
+    <div class="card card-modern mb-3">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th><input type="checkbox" class="form-check-input" id="marcarTodos" checked title="Marcar o desmarcar todos" /></th>
+                        <th>Apellido</th><th>Nombre</th><th>DNI / CUIL</th><th>Nacimiento</th><th>Legajo</th><th>Sector / Puesto</th><th>Revisión</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Filas.Count; i++)
+                    {
+                        var f = Model.Filas[i];
+                        <tr class="@(f.YaCargado ? "table-secondary" : f.Errores.Count > 0 ? "table-danger" : f.Avisos.Count > 0 ? "table-warning" : "")">
+                            <td><input type="checkbox" class="form-check-input fila-importar" name="seleccionados" value="@i" checked="@f.SePuedeImportar" disabled="@(!f.SePuedeImportar)" /></td>
+                            <td>@f.Apellido</td>
+                            <td>@f.Nombre</td>
+                            <td>@f.DNI<div class="small text-muted">@f.CUIL</div></td>
+                            <td>@(f.FechaNacimiento?.ToString("dd/MM/yyyy") ?? "-")</td>
+                            <td>@(f.Legajo ?? "automático")</td>
+                            <td>@f.Sector<div class="small text-muted">@f.Puesto</div></td>
+                            <td class="small">
+                                @if (f.YaCargado) { <span class="badge bg-secondary">Ya está cargado</span> }
+                                else
+                                {
+                                    foreach (var error in f.Errores) { <div class="text-danger">@error</div> }
+                                    foreach (var aviso in f.Avisos) { <div>Revisar: @aviso.</div> }
+                                    foreach (var nota in f.Notas) { <div class="text-muted">@nota</div> }
+                                    if (f.SePuedeImportar && f.Avisos.Count == 0) { <span class="badge bg-success">Listo</span> }
+                                }
+                                <div class="text-muted">En el archivo: @f.Original</div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.LineasIgnoradas.Count > 0)
+    {
+        <details class="card card-modern p-3 mb-3">
+            <summary>@Model.LineasIgnoradas.Count renglón(es) que no se tomaron como trabajadores. Revisá que no falte nadie.</summary>
+            <ul class="small text-muted mt-2 mb-0">
+                @foreach (var linea in Model.LineasIgnoradas) { <li>@linea</li> }
+            </ul>
+        </details>
+    }
+
+    <div class="d-flex flex-wrap gap-2">
+        @if (listos > 0)
+        {
+            <button class="btn btn-primary"><i class="bi bi-check2-all"></i> Importar los marcados</button>
+        }
+        <a asp-action="Importar" class="btn btn-outline-secondary">Cancelar y subir otro archivo</a>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        document.getElementById("marcarTodos").addEventListener("change", function () {
+            const marcado = this.checked;
+            document.querySelectorAll(".fila-importar:not(:disabled)").forEach(function (c) { c.checked = marcado; });
+        });
+    </script>
+}

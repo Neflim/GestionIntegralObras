@@ -17,6 +17,7 @@ namespace GestionIntegralObras.Web.Repositories.Interfaces
         Task<List<Trabajador>> ObtenerTodosAsync(string? busqueda = null, string? sector = null, string? puesto = null, string? estado = null);
         Task<Trabajador?> ObtenerPorIdAsync(int id);
         Task<int> CrearAsync(Trabajador trabajador);
+        Task CrearVariosAsync(List<Trabajador> trabajadores);
         Task ActualizarAsync(Trabajador trabajador);
         Task DarDeBajaAsync(int id, string motivoBaja);
         Task<List<string>> ObtenerSectoresAsync();
