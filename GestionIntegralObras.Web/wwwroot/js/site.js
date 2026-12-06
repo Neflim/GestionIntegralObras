@@ -16,13 +16,54 @@ document.addEventListener("DOMContentLoaded", function () {
 
     document.querySelectorAll("form[data-pedir-motivo]").forEach(function (form) {
         form.addEventListener("submit", function (e) {
-            const motivo = (window.prompt(form.dataset.pedirMotivo) || "").trim();
+            let pregunta = form.dataset.pedirMotivo;
+            const grupo = form.dataset.contarMarcados;
+            if (grupo) {
+                // form.elements incluye los casilleros que están afuera y apuntan al formulario
+                const marcados = Array.from(form.elements).filter(function (c) { return c.name === grupo && c.checked; }).length;
+                if (!marcados) {
+                    window.alert("Primero marcá al menos un registro.");
+                    e.preventDefault();
+                    return;
+                }
+                pregunta = pregunta.replace("{n}", marcados);
+            }
+            const motivo = (window.prompt(pregunta) || "").trim();
             if (!motivo) {
                 e.preventDefault();
                 return;
             }
             form.querySelector("input[name='motivoBaja']").value = motivo;
         });
+    });
+
+    // Casillero del encabezado: marca o desmarca las filas que se están viendo
+    document.querySelectorAll("[data-marcar-todos]").forEach(function (maestro) {
+        maestro.addEventListener("change", function () {
+            maestro.closest("table").querySelectorAll("tbody input[name='" + maestro.dataset.marcarTodos + "']").forEach(function (casillero) {
+                if (!casillero.closest("tr").hidden) casillero.checked = maestro.checked;
+            });
+        });
+    });
+
+    // Evita que un doble clic registre dos veces la misma operación. Se escucha en el documento
+    // para llegar después de las confirmaciones: si se cancelaron, no se marca nada
+    document.addEventListener("submit", function (e) {
+        const form = e.target;
+        if (e.defaultPrevented || form.method !== "post") return;
+        if (form.dataset.enviando) {
+            e.preventDefault();
+            return;
+        }
+        form.dataset.enviando = "1";
+        // Una descarga no cambia de página, así que el formulario tiene que quedar disponible otra vez
+        if (form.querySelector("[data-descarga]")) {
+            setTimeout(function () { delete form.dataset.enviando; }, 8000);
+        }
+    });
+    // Al volver con el botón "Atrás" el navegador puede restaurar la página con la marca puesta
+    window.addEventListener("pageshow", function () {
+        document.querySelectorAll("form[data-enviando]").forEach(function (form) { delete form.dataset.enviando; });
     });
 
     document.querySelectorAll("[data-enviar-al-cambiar]").forEach(function (campo) {

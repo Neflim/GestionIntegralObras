@@ -1,4 +1,5 @@
 using GestionIntegralObras.Web.Data;
+using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Models.Movimientos;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
@@ -105,7 +106,7 @@ namespace GestionIntegralObras.Web.Repositories
                 decimal stockResultante = sumaStock ? stockAnterior + mv.Cantidad : stockAnterior - mv.Cantidad;
 
                 if (stockResultante < 0)
-                    throw new InvalidOperationException($"Stock insuficiente. Stock actual: {stockAnterior:N2}, solicitado: {mv.Cantidad:N2}.");
+                    throw new InvalidOperationException($"Stock insuficiente. Stock actual: {stockAnterior.Cantidad()}, solicitado: {mv.Cantidad.Cantidad()}.");
 
                 // 2. Actualizar stock del material
                 var sqlUpd = "UPDATE dbo.Materiales SET StockActual = @StockResultante WHERE Id = @MaterialId";

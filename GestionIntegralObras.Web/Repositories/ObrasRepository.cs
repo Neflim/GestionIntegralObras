@@ -1,4 +1,5 @@
 using GestionIntegralObras.Web.Data;
+using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Models.Obras;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
@@ -40,13 +41,21 @@ namespace GestionIntegralObras.Web.Repositories
             return await r.ReadAsync() ? Mapear(r) : null;
         }
 
+        public async Task<string> ProximoCodigoAsync(DateTime fechaInicio)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            return await Codigos.LeerSiguienteAsync(conn, null, "dbo.Obras", "CodigoObra", Codigos.PrefijoObra(fechaInicio), 2);
+        }
+
         public async Task<int> CrearAsync(Obra o)
         {
             using var conn = await _conexion.AbrirConexionAsync();
+            using var tx = conn.BeginTransaction();
+            o.CodigoObra = await Codigos.LeerSiguienteAsync(conn, tx, "dbo.Obras", "CodigoObra", Codigos.PrefijoObra(o.FechaInicio), 2);
             var sql = @"INSERT INTO dbo.Obras (CodigoObra, Nombre, Descripcion, Direccion, FechaInicio, FechaFinalizacion, Responsable, Estado)
                         OUTPUT INSERTED.Id
                         VALUES (@CodigoObra, @Nombre, @Descripcion, @Direccion, @FechaInicio, @FechaFinalizacion, @Responsable, @Estado)";
-            using var cmd = new SqlCommand(sql, conn);
+            using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@CodigoObra", o.CodigoObra);
             cmd.Parameters.AddWithValue("@Nombre", o.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)o.Descripcion ?? DBNull.Value);
@@ -55,20 +64,21 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@FechaFinalizacion", (object?)o.FechaFinalizacion?.Date ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Responsable", o.Responsable);
             cmd.Parameters.AddWithValue("@Estado", o.Estado);
-            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            var id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            tx.Commit();
+            return id;
         }
 
         public async Task ActualizarAsync(Obra o)
         {
             using var conn = await _conexion.AbrirConexionAsync();
             var sql = @"UPDATE dbo.Obras
-                        SET CodigoObra = @CodigoObra, Nombre = @Nombre, Descripcion = @Descripcion,
+                        SET Nombre = @Nombre, Descripcion = @Descripcion,
                             Direccion = @Direccion, FechaInicio = @FechaInicio, FechaFinalizacion = @FechaFinalizacion,
                             Responsable = @Responsable, Estado = @Estado
                         WHERE Id = @Id";
             using var cmd = new SqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Id", o.Id);
-            cmd.Parameters.AddWithValue("@CodigoObra", o.CodigoObra);
             cmd.Parameters.AddWithValue("@Nombre", o.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)o.Descripcion ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Direccion", o.Direccion);

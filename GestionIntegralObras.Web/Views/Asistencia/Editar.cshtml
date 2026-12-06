@@ -1,0 +1,43 @@
+@model GestionIntegralObras.Web.ViewModels.Asistencia.AsistenciaEditarViewModel
+@{
+    ViewData["Title"] = "Corregir Asistencia";
+    var desde = Model.FechaDesde.ToString("yyyy-MM-dd");
+    var hasta = Model.FechaHasta.ToString("yyyy-MM-dd");
+}
+<div class="card card-modern p-4">
+    <p class="fs-5 mb-3"><strong>@Model.TrabajadorNombre</strong> · @Model.Fecha.ToString("dd/MM/yyyy")</p>
+    <form asp-action="Editar" method="post" class="row g-3">
+        <div asp-validation-summary="All" class="text-danger small"></div>
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" name="FechaDesde" value="@desde" />
+        <input type="hidden" name="FechaHasta" value="@hasta" />
+        <div class="col-md-4">
+            <label asp-for="Estado" class="form-label">Estado</label>
+            <select asp-for="Estado" class="form-select">
+                <option value="Presente">Presente</option>
+                <option value="Tardanza">Llegó tarde</option>
+                <option value="Ausente">Ausente</option>
+                <option value="Justificado">Ausencia justificada</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="HoraEntrada">Entrada</label>
+            <input id="HoraEntrada" name="HoraEntrada" type="time" value="@(Model.HoraEntrada?.ToString(@"hh\:mm"))" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="HoraSalida">Salida</label>
+            <input id="HoraSalida" name="HoraSalida" type="time" value="@(Model.HoraSalida?.ToString(@"hh\:mm"))" class="form-control" />
+        </div>
+        <div class="col-12"><div class="form-text mt-0">Si queda como ausente o justificado, las horas se borran.</div></div>
+        <div class="col-12"><label asp-for="Observaciones" class="form-label">Observaciones</label><input asp-for="Observaciones" class="form-control" maxlength="500" /></div>
+        <div class="col-12">
+            <label asp-for="Motivo" class="form-label">Motivo de la corrección</label>
+            <input asp-for="Motivo" class="form-control" required maxlength="300" placeholder="Ej.: se marcó presente por error" />
+            <div class="form-text">Queda guardado en la auditoría junto con los datos anteriores.</div>
+        </div>
+        <div class="col-12">
+            <button class="btn btn-primary">Guardar corrección</button>
+            <a asp-action="Index" asp-route-fechaDesde="@desde" asp-route-fechaHasta="@hasta" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+</div>

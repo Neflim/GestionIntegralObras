@@ -34,6 +34,7 @@
                     var verPanol = admin || supervisor || User.IsInRole("Encargado de pañol");
                     var verMateriales = admin || supervisor || User.IsInRole("Responsable de materiales");
                     var verCategorias = admin || User.IsInRole("Responsable de materiales");
+                    var verCategoriasHerramientas = admin || User.IsInRole("Encargado de pañol");
                     var controlador = ViewContext.RouteData.Values["controller"]?.ToString();
                     var accion = ViewContext.RouteData.Values["action"]?.ToString();
                     string Activo(string c) => controlador == c ? "active" : "";
@@ -62,6 +63,10 @@
                 {
                     <a class="nav-link @Activo("Herramientas")" asp-controller="Herramientas" asp-action="Index"><i class="bi bi-tools"></i> Herramientas</a>
                     <a class="nav-link @Activo("Panol")" asp-controller="Panol" asp-action="Index"><i class="bi bi-arrow-left-right"></i> Entregas / Devoluciones</a>
+                }
+                @if (verCategoriasHerramientas)
+                {
+                    <a class="nav-link @Activo("CategoriasHerramientas")" asp-controller="CategoriasHerramientas" asp-action="Index"><i class="bi bi-tag"></i> Categorías Herr.</a>
                 }
                 @if (verMateriales)
                 {
@@ -113,6 +118,13 @@
                 {
                     <div class="alert alert-success alert-dismissible fade show" role="alert">
                         <i class="bi bi-check-circle me-1"></i> @TempData["Exito"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @if (TempData["Aviso"] != null)
+                {
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-triangle me-1"></i> @TempData["Aviso"]
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
                 }

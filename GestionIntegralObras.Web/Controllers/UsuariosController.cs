@@ -111,6 +111,8 @@ namespace GestionIntegralObras.Web.Controllers
         {
             try
             {
+                if (rolId <= 0)
+                    throw new InvalidOperationException("Elegí un rol.");
                 ValidarPasswordNueva(password);
                 var id = await _repo.CrearAsync(new Usuario
                 {
@@ -128,6 +130,75 @@ namespace GestionIntegralObras.Web.Controllers
                 TempData["Error"] = MensajesError.Obtener(ex);
             }
             return RedirectToAction(nameof(Index));
+        }
+
+        [Authorize(Roles = "Administrador")]
+        public async Task<IActionResult> Editar(int id)
+        {
+            var usuario = await _repo.ObtenerPorIdAsync(id);
+            if (usuario == null) return NotFound();
+            var vm = new UsuarioEditarViewModel
+            {
+                Id = usuario.Id, NombreCompleto = usuario.NombreCompleto, Email = usuario.Email, RolId = usuario.RolId
+            };
+            await CompletarAsync(vm, usuario);
+            return View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrador")]
+        public async Task<IActionResult> Editar(UsuarioEditarViewModel vm)
+        {
+            var usuario = await _repo.ObtenerPorIdAsync(vm.Id);
+            if (usuario == null) return NotFound();
+            var esPropio = usuario.Id == ObtenerUsuarioActualId();
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    // Nadie puede cambiarse el rol a sí mismo: así siempre queda un administrador
+                    var rolElegido = esPropio ? usuario.RolId : vm.RolId;
+                    var rol = (await _repo.ObtenerRolesAsync()).FirstOrDefault(r => r.Id == rolElegido)
+                        ?? throw new InvalidOperationException("Elegí un rol válido.");
+                    var rolAnterior = usuario.RolNombre;
+
+                    usuario.NombreCompleto = vm.NombreCompleto.Trim();
+                    usuario.Email = vm.Email.Trim();
+                    usuario.RolId = rol.Id;
+                    usuario.RolNombre = rol.Nombre;
+                    await _repo.ActualizarAsync(usuario);
+
+                    var detalle = $"Actualización del usuario {usuario.NombreUsuario}";
+                    if (rolAnterior != rol.Nombre) detalle += $" (rol {rolAnterior} → {rol.Nombre})";
+                    await AuditarAsync("Modificación", usuario.Id, detalle);
+
+                    // Se renueva la sesión propia para que se vea el nombre nuevo
+                    if (esPropio)
+                    {
+                        var sesion = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                        await HttpContext.SignInAsync(
+                            CookieAuthenticationDefaults.AuthenticationScheme,
+                            SeguridadIngreso.CrearPrincipal(usuario, false),
+                            new AuthenticationProperties { IsPersistent = sesion.Properties?.IsPersistent ?? false });
+                    }
+                    TempData["Exito"] = $"Usuario {usuario.NombreUsuario} actualizado.";
+                    return RedirectToAction(nameof(Index));
+                }
+                catch (Exception ex)
+                {
+                    ModelState.AddModelError(string.Empty, MensajesError.Obtener(ex));
+                }
+            }
+            await CompletarAsync(vm, usuario);
+            return View(vm);
+        }
+
+        private async Task CompletarAsync(UsuarioEditarViewModel vm, Usuario usuario)
+        {
+            vm.NombreUsuario = usuario.NombreUsuario;
+            vm.EsPropio = usuario.Id == ObtenerUsuarioActualId();
+            vm.Roles = await _repo.ObtenerRolesAsync();
         }
 
         [HttpPost]

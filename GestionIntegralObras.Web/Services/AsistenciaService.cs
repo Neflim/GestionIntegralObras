@@ -77,13 +77,64 @@ namespace GestionIntegralObras.Web.Services
             await _repo.RegistrarAuditoriaAsync(usuarioId, "Asistencia", "Salida", "Asistencia", asistenciaId, $"Registro de salida a las {horaSalida.ToString(@"hh\:mm")}");
         }
 
-        public async Task ModificarAsistenciaAsync(Asistencia asistencia, int usuarioId, string motivoModificacion)
-        {
-            if (string.IsNullOrWhiteSpace(motivoModificacion))
-                throw new InvalidOperationException("Debe indicar un motivo para modificar una asistencia.");
+        public Task<Asistencia?> ObtenerAsync(int id) => _repo.ObtenerPorIdAsync(id);
 
-            await _repo.ActualizarAsync(asistencia, usuarioId);
-            await _repo.RegistrarAuditoriaAsync(usuarioId, "Asistencia", "Modificación", "Asistencia", asistencia.Id, $"Modificación autorizada: {motivoModificacion}");
+        public async Task ModificarAsync(int id, string estado, TimeSpan? horaEntrada, TimeSpan? horaSalida, string? observaciones, int usuarioId, string motivo)
+        {
+            if (string.IsNullOrWhiteSpace(motivo))
+                throw new InvalidOperationException("Escribí el motivo de la corrección.");
+            if (!Estados.Contains(estado))
+                throw new InvalidOperationException("Estado de asistencia no válido.");
+
+            var registro = await _repo.ObtenerPorIdAsync(id)
+                ?? throw new InvalidOperationException("Registro de asistencia no encontrado.");
+            var antes = Describir(registro);
+
+            var trabajo = estado == "Presente" || estado == "Tardanza";
+            if (trabajo && !horaEntrada.HasValue)
+                throw new InvalidOperationException("Ingresá la hora de entrada.");
+            if (trabajo && horaSalida.HasValue && horaSalida.Value < horaEntrada!.Value)
+                throw new InvalidOperationException("La hora de salida no puede ser anterior a la hora de entrada.");
+
+            registro.Estado = estado;
+            registro.HoraEntrada = trabajo ? horaEntrada : null;
+            registro.HoraSalida = trabajo ? horaSalida : null;
+            registro.Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim();
+
+            await _repo.ActualizarAsync(registro, usuarioId);
+            await _repo.RegistrarAuditoriaAsync(usuarioId, "Asistencia", "Modificación", "Asistencia", id,
+                Recortar($"{registro.TrabajadorNombre}, {registro.Fecha:dd/MM/yyyy}. Antes: {antes}. Ahora: {Describir(registro)}. Motivo: {motivo.Trim()}"));
         }
+
+        public async Task<int> EliminarAsync(List<int> ids, int usuarioId, string motivo)
+        {
+            if (string.IsNullOrWhiteSpace(motivo))
+                throw new InvalidOperationException("Escribí el motivo para borrar.");
+            if (ids.Count == 0)
+                throw new InvalidOperationException("Marcá al menos un registro para borrar.");
+
+            var borrados = 0;
+            foreach (var id in ids.Distinct())
+            {
+                var registro = await _repo.ObtenerPorIdAsync(id);
+                if (registro == null) continue;
+                await _repo.EliminarAsync(id);
+                // La auditoría guarda lo que tenía el registro, porque después ya no existe
+                await _repo.RegistrarAuditoriaAsync(usuarioId, "Asistencia", "Eliminación", "Asistencia", id,
+                    Recortar($"{registro.TrabajadorNombre}, {registro.Fecha:dd/MM/yyyy}. Tenía: {Describir(registro)}. Motivo: {motivo.Trim()}"));
+                borrados++;
+            }
+            return borrados;
+        }
+
+        private static string Describir(Asistencia a)
+        {
+            var texto = a.Estado;
+            if (a.HoraEntrada.HasValue) texto += $", entrada {a.HoraEntrada.Value.ToString(@"hh\:mm")}";
+            if (a.HoraSalida.HasValue) texto += $", salida {a.HoraSalida.Value.ToString(@"hh\:mm")}";
+            return texto;
+        }
+
+        private static string Recortar(string texto) => texto.Length <= 1000 ? texto : texto[..1000];
     }
 }

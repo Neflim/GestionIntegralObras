@@ -3,7 +3,6 @@
 @using GestionIntegralObras.Web.ViewModels.Viandas
 @{
     ViewData["Title"] = "Módulo de Reportes";
-    var verPersonal = User.IsInRole("Administrador") || User.IsInRole("Encargado de personal") || User.IsInRole("Supervisor");
     var estadoElegido = Model.EstadoTrabajador ?? "Activo";
 
     // Lista de meses para el resumen mensual (los últimos dos años)
@@ -26,12 +25,9 @@
         <div class="col-md-3">
             <label class="form-label small">1. ¿Qué reporte?</label>
             <select name="TipoReporte" class="form-select form-select-sm" data-tipo-reporte>
-                @foreach (var tipo in ReporteFiltroViewModel.Tipos)
+                @foreach (var tipo in PermisosReportes.Permitidos(User))
                 {
-                    if (tipo.Key != "Personal" || verPersonal)
-                    {
-                        <option value="@tipo.Key" selected="@(Model.TipoReporte == tipo.Key)">@tipo.Value</option>
-                    }
+                    <option value="@tipo.Key" selected="@(Model.TipoReporte == tipo.Key)">@tipo.Value</option>
                 }
             </select>
         </div>

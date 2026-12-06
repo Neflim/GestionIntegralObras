@@ -27,6 +27,19 @@ namespace GestionIntegralObras.Web.Repositories
             return await r.ReadAsync() ? MapearUsuario(r) : null;
         }
 
+        public async Task<Usuario?> ObtenerPorIdAsync(int id)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            var sql = @"SELECT u.Id, u.NombreCompleto, u.NombreUsuario, u.Email, u.PasswordHash, u.RolId, r.Nombre, u.Activo, u.FechaCreacion, u.UltimoAcceso
+                        FROM dbo.Usuarios u
+                        INNER JOIN dbo.Roles r ON u.RolId = r.Id
+                        WHERE u.Id = @Id";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@Id", id);
+            using var r = await cmd.ExecuteReaderAsync();
+            return await r.ReadAsync() ? MapearUsuario(r) : null;
+        }
+
         public async Task<List<Usuario>> ObtenerTodosAsync()
         {
             var lista = new List<Usuario>();
@@ -72,6 +85,17 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@PasswordHash", u.PasswordHash);
             cmd.Parameters.AddWithValue("@RolId", u.RolId);
             return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+
+        public async Task ActualizarAsync(Usuario u)
+        {
+            using var conn = await _conexion.AbrirConexionAsync();
+            using var cmd = new SqlCommand("UPDATE dbo.Usuarios SET NombreCompleto = @NombreCompleto, Email = @Email, RolId = @RolId WHERE Id = @Id", conn);
+            cmd.Parameters.AddWithValue("@Id", u.Id);
+            cmd.Parameters.AddWithValue("@NombreCompleto", u.NombreCompleto);
+            cmd.Parameters.AddWithValue("@Email", u.Email);
+            cmd.Parameters.AddWithValue("@RolId", u.RolId);
+            await cmd.ExecuteNonQueryAsync();
         }
 
         public async Task ActualizarEstadoAsync(int id, bool activo)

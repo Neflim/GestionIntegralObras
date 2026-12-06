@@ -22,9 +22,8 @@ namespace GestionIntegralObras.Web.Repositories
                   WHERE a.Fecha = @Hoy AND t.Estado = 'Activo' AND a.Estado IN ('Presente', 'Tardanza')),
                 (SELECT COUNT(*) FROM dbo.Asistencias a INNER JOIN dbo.Trabajadores t ON t.Id = a.TrabajadorId
                   WHERE a.Fecha = @Hoy AND t.Estado = 'Activo' AND a.Estado IN ('Ausente', 'Justificado')),
-                (SELECT ISNULL(SUM(CantidadDisponible), 0) FROM dbo.Herramientas),
-                (SELECT ISNULL(SUM(CantidadTotal - CantidadDisponible), 0) FROM dbo.Herramientas),
-                (SELECT ISNULL(SUM(CantidadDevuelta), 0) FROM dbo.DevolucionesHerramientas WHERE EstadoDevolucion = 'Danada'),
+                (SELECT ISNULL(SUM(CantidadDisponible), 0) FROM dbo.Herramientas WHERE Estado = 'Operativa'),
+                (SELECT ISNULL(SUM(Cantidad - CantidadDevuelta), 0) FROM dbo.EntregasHerramientas),
                 (SELECT COUNT(*) FROM dbo.Materiales WHERE Estado = 'Activo'),
                 (SELECT COUNT(*) FROM dbo.Materiales WHERE Estado = 'Activo' AND StockActual <= StockMinimo),
                 (SELECT COUNT(*) FROM dbo.MovimientosMateriales WHERE FechaHora >= @Hoy AND FechaHora < DATEADD(DAY, 1, CAST(@Hoy AS DATETIME2))),
@@ -46,13 +45,13 @@ namespace GestionIntegralObras.Web.Repositories
                 TrabajadoresAusentesHoy = ausentes,
                 TrabajadoresSinCargarHoy = Math.Max(0, activos - presentes - ausentes),
                 HerramientasDisponibles = r.GetInt32(3),
-                HerramientasPrestadas = Math.Max(0, r.GetInt32(4) - r.GetInt32(5)),
-                MaterialesEnInventario = r.GetInt32(6),
-                MaterialesStockBajo = r.GetInt32(7),
-                MovimientosMaterialesHoy = r.GetInt32(8),
-                ObrasActivas = r.GetInt32(9),
-                ViandasEntregadasHoy = r.GetInt32(10),
-                ViandasPendientesHoy = r.GetInt32(11)
+                HerramientasPrestadas = r.GetInt32(4),
+                MaterialesEnInventario = r.GetInt32(5),
+                MaterialesStockBajo = r.GetInt32(6),
+                MovimientosMaterialesHoy = r.GetInt32(7),
+                ObrasActivas = r.GetInt32(8),
+                ViandasEntregadasHoy = r.GetInt32(9),
+                ViandasPendientesHoy = r.GetInt32(10)
             };
         }
     }

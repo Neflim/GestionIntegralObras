@@ -1,0 +1,32 @@
+@model GestionIntegralObras.Web.ViewModels.Obras.ObraFormViewModel
+@{ ViewData["Title"] = $"Editar Obra {Model.CodigoObra}"; }
+<div class="card card-modern p-4">
+    <form asp-action="Editar" method="post" class="row g-3">
+        <div asp-validation-summary="All" class="text-danger small"></div>
+        <input type="hidden" asp-for="Id" />
+        <div class="col-md-4">
+            <label class="form-label">Código</label>
+            <input class="form-control" value="@Model.CodigoObra" disabled />
+        </div>
+        <div class="col-md-8"><label asp-for="Nombre" class="form-label"></label><input asp-for="Nombre" class="form-control" required maxlength="150" /></div>
+        <div class="col-md-8"><label asp-for="Direccion" class="form-label">Dirección / Ubicación</label><input asp-for="Direccion" class="form-control" required maxlength="250" /></div>
+        <div class="col-md-4"><label asp-for="Responsable" class="form-label"></label><input asp-for="Responsable" class="form-control" required maxlength="120" /></div>
+        <div class="col-md-4"><label asp-for="FechaInicio" class="form-label">Fecha Inicio</label><input asp-for="FechaInicio" type="date" class="form-control" required /></div>
+        <div class="col-md-4">
+            <label asp-for="Estado" class="form-label">Estado</label>
+            <select asp-for="Estado" class="form-select">
+                <option value="Activa">Activa</option>
+                <option value="Pausada">Pausada</option>
+                <option value="Finalizada">Finalizada</option>
+                <option value="Cancelada">Cancelada</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="FechaFinalizacion" class="form-label">Fecha Finalización</label>
+            <input asp-for="FechaFinalizacion" type="date" class="form-control" />
+            <div class="form-text">Solo para obras finalizadas o canceladas. Si finalizás sin fecha, se toma la de hoy.</div>
+        </div>
+        <div class="col-12"><label asp-for="Descripcion" class="form-label">Descripción</label><textarea asp-for="Descripcion" class="form-control" rows="2" maxlength="500"></textarea></div>
+        <div class="col-12"><button class="btn btn-primary">Guardar cambios</button> <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
+    </form>
+</div>

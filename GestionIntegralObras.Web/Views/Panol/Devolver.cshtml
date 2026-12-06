@@ -9,11 +9,11 @@
             <label asp-for="EstadoDevolucion" class="form-label">Estado</label>
             <select asp-for="EstadoDevolucion" class="form-select">
                 <option value="BuenEstado">Buen Estado (Reingresa al stock)</option>
-                <option value="Danada">Dañada</option>
+                <option value="Danada">Dañada (queda fuera de uso hasta repararla)</option>
                 <option value="Perdida">Perdida (Descuenta del total)</option>
             </select>
         </div>
-        <div class="col-12"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control" rows="2"></textarea></div>
+        <div class="col-12"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control" rows="2" maxlength="500"></textarea></div>
         <div class="col-12"><button class="btn btn-success">Confirmar Devolución</button> <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
     </form>
 </div>

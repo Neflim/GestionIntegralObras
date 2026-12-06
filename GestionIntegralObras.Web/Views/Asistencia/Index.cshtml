@@ -80,16 +80,23 @@
 <div class="card card-modern">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0" id="tablaAsistencia">
-            <thead class="table-light"><tr><th>Fecha</th><th>Legajo</th><th>Trabajador</th><th>Sector</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Observaciones</th></tr></thead>
+            <thead class="table-light">
+                <tr>
+                    @if (puedeEditar) { <th><input type="checkbox" class="form-check-input" data-marcar-todos="ids" aria-label="Marcar todos" title="Marcar todos" /></th> }
+                    <th>Fecha</th><th>Legajo</th><th>Trabajador</th><th>Sector</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Observaciones</th>
+                    @if (puedeEditar) { <th>Acciones</th> }
+                </tr>
+            </thead>
             <tbody>
                 @if (!Model.Registros.Any())
                 {
-                    <tr><td colspan="8" class="text-center text-muted py-3">No hay asistencia cargada para este filtro.</td></tr>
+                    <tr><td colspan="@(puedeEditar ? 10 : 8)" class="text-center text-muted py-3">No hay asistencia cargada para este filtro.</td></tr>
                 }
                 @foreach (var a in Model.Registros)
                 {
                     var color = a.Estado == "Presente" ? "bg-success" : a.Estado == "Tardanza" ? "bg-warning text-dark" : a.Estado == "Ausente" ? "bg-danger" : "bg-info text-dark";
                     <tr>
+                        @if (puedeEditar) { <td><input type="checkbox" class="form-check-input" name="ids" value="@a.Id" form="formBorrar" aria-label="Marcar @a.TrabajadorNombre" /></td> }
                         <td>@a.Fecha.ToString("dd/MM/yyyy")</td>
                         <td>@a.TrabajadorLegajo</td>
                         <td>@a.TrabajadorNombre</td>
@@ -113,9 +120,22 @@
                             }
                         </td>
                         <td>@a.Observaciones</td>
+                        @if (puedeEditar)
+                        {
+                            <td><a asp-action="Editar" asp-route-id="@a.Id" asp-route-fechaDesde="@desde" asp-route-fechaHasta="@hasta" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="bi bi-pencil"></i> Corregir</a></td>
+                        }
                     </tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
+@if (puedeEditar && Model.Registros.Any())
+{
+    <form id="formBorrar" asp-action="Eliminar" method="post" class="d-flex justify-content-end mt-2" data-pedir-motivo="Motivo para borrar {n} registro(s) de asistencia:" data-contar-marcados="ids">
+        <input type="hidden" name="motivoBaja" />
+        <input type="hidden" name="fechaDesde" value="@desde" />
+        <input type="hidden" name="fechaHasta" value="@hasta" />
+        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Borrar los marcados</button>
+    </form>
+}

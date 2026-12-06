@@ -70,8 +70,8 @@
                             <tr>
                                 <td>@m.Codigo</td>
                                 <td>@m.Nombre</td>
-                                <td class="text-danger fw-bold">@m.StockActual.ToString("N2") @m.UnidadMedidaAbreviatura</td>
-                                <td>@m.StockMinimo.ToString("N2") @m.UnidadMedidaAbreviatura</td>
+                                <td class="text-danger fw-bold">@m.StockActual.Cantidad() @m.UnidadMedidaAbreviatura</td>
+                                <td>@m.StockMinimo.Cantidad() @m.UnidadMedidaAbreviatura</td>
                             </tr>
                         }
                     </tbody>
