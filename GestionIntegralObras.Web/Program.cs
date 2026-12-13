@@ -1,3 +1,4 @@
+using GestionIntegralObras.Web.Controllers.Api;
 using GestionIntegralObras.Web.Data;
 using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Repositories;
@@ -5,7 +6,10 @@ using GestionIntegralObras.Web.Repositories.Interfaces;
 using GestionIntegralObras.Web.Services;
 using GestionIntegralObras.Web.Services.Importacion;
 using GestionIntegralObras.Web.Services.Interfaces;
+using GestionIntegralObras.Web.ViewModels.Api;
+using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +22,17 @@ builder.Services.AddControllersWithViews(options =>
     mensajes.SetValueMustBeANumberAccessor(campo => $"{campo} tiene que ser un número.");
     mensajes.SetAttemptedValueIsInvalidAccessor((valor, campo) => $"'{valor}' no es un valor válido para {campo}.");
     mensajes.SetValueIsInvalidAccessor(valor => $"'{valor}' no es un valor válido.");
+})
+.ConfigureApiBehaviorOptions(options =>
+{
+    // La API del celular responde los datos mal cargados con el mismo formato que el resto de sus errores
+    options.InvalidModelStateResponseFactory = contexto =>
+    {
+        var mensaje = contexto.ModelState.Values.SelectMany(v => v.Errors)
+            .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Hay un dato que no es válido." : e.ErrorMessage)
+            .FirstOrDefault() ?? "Hay un dato que no es válido.";
+        return new BadRequestObjectResult(new ErrorDto(mensaje, "datos_invalidos"));
+    };
 });
 
 // Capa de Datos (ADO.NET)
@@ -47,6 +62,12 @@ builder.Services.AddScoped<IReportesService, ReportesService>();
 // Protección del ingreso (un solo contador para toda la aplicación)
 builder.Services.AddSingleton<ProtectorIngreso>();
 
+// Reglas de contraseñas (las usan la web y la API del celular)
+builder.Services.AddScoped<ClavesService>();
+
+// API del celular: comprueba en cada pedido que el token siga valiendo
+builder.Services.AddScoped<ValidadorTokenApi>();
+
 // Copias de seguridad
 builder.Services.AddScoped<CopiaSeguridadService>();
 
@@ -64,6 +85,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Events.OnValidatePrincipal = ValidadorSesion.ValidarAsync;
+    })
+    // Tokens para la app del celular (vienen con .NET 8, no hace falta otro paquete).
+    // Solo los usan las rutas /api; la web sigue con la cookie.
+    .AddBearerToken(options =>
+    {
+        options.BearerTokenExpiration = TimeSpan.FromHours(8);   // una jornada de trabajo
+        options.RefreshTokenExpiration = TimeSpan.FromDays(14);  // después hay que volver a escribir la contraseña
     });
 
 builder.Services.AddAuthorization();
@@ -97,7 +125,8 @@ app.UseAuthentication();
 app.Use(async (context, next) =>
 {
     var ruta = context.Request.Path;
-    if (context.User.HasClaim(c => c.Type == SeguridadIngreso.ClaimCambiarClave)
+    // La API del celular tiene su propio control (ValidadorTokenApi) y nunca redirige a una página
+    if (!ruta.StartsWithSegments("/api") && context.User.HasClaim(c => c.Type == SeguridadIngreso.ClaimCambiarClave)
         && !ruta.StartsWithSegments("/Usuarios/CambiarPassword")
         && !ruta.StartsWithSegments("/Usuarios/Logout")
         && !ruta.StartsWithSegments("/Home/Error"))
