@@ -1,91 +1,118 @@
 @model GestionIntegralObras.Web.ViewModels.Viandas.ViandasJornadaViewModel
+@using System.Globalization
 @using GestionIntegralObras.Web.ViewModels.Viandas
 @{
-    ViewData["Title"] = "Control de Viandas";
+    ViewData["Title"] = "Viandas del día";
     var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Responsable de viandas");
     var fecha = Model.Fecha.ToString("yyyy-MM-dd");
     var jornada = Model.Jornada;
     var editable = puedeEditar && jornada != null && !jornada.Cerrada;
+
+    // Anchos de la barra de avance (con punto decimal, que es lo que entiende CSS)
+    var total = Math.Max(1, Model.Entregas.Count);
+    string Ancho(int cantidad) => (cantidad * 100.0 / total).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    var marcados = Model.Entregas.Count - Model.TotalPendientes;
 }
 
 <div class="card card-modern p-3 mb-3">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
         <form method="get" class="d-flex flex-wrap align-items-end gap-2">
             <div>
-                <label class="form-label small">Día</label>
-                <input name="fecha" type="date" value="@fecha" class="form-control form-control-sm" data-enviar-al-cambiar />
+                <label class="form-label small text-muted mb-1" for="fechaJornada">Día</label>
+                <input id="fechaJornada" name="fecha" type="date" value="@fecha" class="form-control" data-enviar-al-cambiar />
             </div>
             <div>
-                <label class="form-label small">Turno</label>
-                <select name="turno" class="form-select form-select-sm" data-enviar-al-cambiar>
+                <label class="form-label small text-muted mb-1" for="turnoJornada">Turno</label>
+                <select id="turnoJornada" name="turno" class="form-select" data-enviar-al-cambiar>
                     @foreach (var t in ViandasJornadaViewModel.Turnos) { <option value="@t" selected="@(Model.Turno == t)">@t</option> }
                 </select>
             </div>
-            <button class="btn btn-outline-primary btn-sm"><i class="bi bi-eye"></i> Ver</button>
-            <a asp-action="Index" class="btn btn-link btn-sm">Ir a hoy</a>
-            <a asp-controller="Reportes" asp-action="Index" asp-route-TipoReporte="ViandasMensual" asp-route-Mes="@Model.Fecha.ToString("yyyy-MM")" class="btn btn-outline-secondary btn-sm"><i class="bi bi-table"></i> Resumen del mes</a>
+            <button class="btn btn-neutro"><i class="bi bi-eye"></i> Ver</button>
+            <a asp-action="Index" class="btn btn-link">Ir a hoy</a>
         </form>
 
-        @if (jornada != null)
-        {
-            <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (jornada != null)
+            {
                 <span class="badge fs-6 @(jornada.Cerrada ? "bg-secondary" : "bg-success")">
                     <i class="bi @(jornada.Cerrada ? "bi-lock" : "bi-unlock")"></i> @(jornada.Cerrada ? "Día cerrado" : "Día abierto")
                 </span>
-                <a asp-controller="Reportes" asp-action="ExportarExcel" asp-route-TipoReporte="ViandasDetalle" asp-route-FechaDesde="@fecha" asp-route-FechaHasta="@fecha" asp-route-Turno="@Model.Turno" class="btn btn-success btn-sm" data-descarga><i class="bi bi-file-earmark-excel"></i> Descargar Excel</a>
-                <a asp-controller="Reportes" asp-action="VerPdf" asp-route-TipoReporte="ViandasDetalle" asp-route-FechaDesde="@fecha" asp-route-FechaHasta="@fecha" asp-route-Turno="@Model.Turno" class="btn btn-danger btn-sm" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Ver PDF</a>
-            </div>
-        }
+            }
+            <a asp-controller="Reportes" asp-action="Index" asp-route-TipoReporte="ViandasMensual" asp-route-Mes="@Model.Fecha.ToString("yyyy-MM")" class="btn btn-neutro"><i class="bi bi-table"></i> Resumen del mes</a>
+            @if (jornada != null)
+            {
+                <div class="dropdown">
+                    <button class="btn btn-neutro dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download"></i> Descargar</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" asp-controller="Reportes" asp-action="ExportarExcel" asp-route-TipoReporte="ViandasDetalle" asp-route-FechaDesde="@fecha" asp-route-FechaHasta="@fecha" asp-route-Turno="@Model.Turno" data-descarga><i class="bi bi-file-earmark-excel me-2"></i>Excel</a></li>
+                        <li><a class="dropdown-item" asp-controller="Reportes" asp-action="VerPdf" asp-route-TipoReporte="ViandasDetalle" asp-route-FechaDesde="@fecha" asp-route-FechaHasta="@fecha" asp-route-Turno="@Model.Turno" target="_blank"><i class="bi bi-file-earmark-pdf me-2"></i>PDF</a></li>
+                    </ul>
+                </div>
+            }
+        </div>
     </div>
 </div>
 
 @if (jornada == null)
 {
     <div class="card card-modern p-5 text-center">
-        <h5>Todavía no se inició el control de @Model.Turno.ToLower() del @Model.Fecha.ToString("dd/MM/yyyy")</h5>
+        <h2 class="h5">Todavía no se inició el control de @Model.Turno.ToLower() del @Model.Fecha.ToString("dd/MM/yyyy")</h2>
         @if (puedeEditar)
         {
             <p class="text-muted">Al iniciarlo se arma la lista con todos los trabajadores activos.</p>
             <form asp-action="Iniciar" method="post">
                 <input type="hidden" name="fecha" value="@fecha" />
                 <input type="hidden" name="turno" value="@Model.Turno" />
-                <button class="btn btn-primary"><i class="bi bi-play-fill"></i> Iniciar control de viandas</button>
+                <button class="btn btn-primary btn-lg"><i class="bi bi-play-fill"></i> Iniciar control de viandas</button>
             </form>
         }
     </div>
 }
 else
 {
-    <div class="row g-2 mb-3 text-center">
-        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Llegaron</div><div class="fs-3 fw-bold">@jornada.ViandasRecibidas</div></div></div>
-        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Entregadas</div><div class="fs-3 fw-bold text-success">@Model.TotalEntregadas</div></div></div>
-        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Falta marcar</div><div class="fs-3 fw-bold text-warning">@Model.TotalPendientes</div></div></div>
-        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Sobran</div><div class="fs-3 fw-bold text-primary">@jornada.ViandasSobrantes</div></div></div>
-        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted" title="Se entregaron más viandas de las que se cargaron como recibidas">Entregadas de más</div><div class="fs-3 fw-bold text-danger">@jornada.ViandasFaltantes</div></div></div>
-        <div class="col-6 col-md"><div class="card kpi-card p-2"><div class="small text-muted">Con problema</div><div class="fs-3 fw-bold text-danger">@Model.TotalIncidencias</div></div></div>
+    <div class="row g-2 g-md-3 mb-3">
+        <div class="col-6 col-md"><div class="card kpi-card p-3 h-100"><div class="small text-muted">Llegaron</div><div class="kpi-numero">@jornada.ViandasRecibidas</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-3 h-100"><div class="small text-muted">Entregadas</div><div class="kpi-numero" style="color: var(--ok)">@Model.TotalEntregadas</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-3 h-100"><div class="small text-muted">Falta marcar</div><div class="kpi-numero" style="color: var(--ambar-texto)">@Model.TotalPendientes</div></div></div>
+        <div class="col-6 col-md"><div class="card kpi-card p-3 h-100"><div class="small text-muted">No le corresponde</div><div class="kpi-numero" style="color: var(--gris-texto)">@Model.TotalNoCorresponde</div></div></div>
+        <div class="col-12 col-md"><div class="card kpi-card p-3 h-100"><div class="small text-muted">Con problema</div><div class="kpi-numero" style="color: var(--rojo-texto)">@Model.TotalIncidencias</div></div></div>
+    </div>
+
+    <div class="card card-modern p-3 mb-3">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+            <span class="fw-semibold">Avance del día: @marcados de @Model.Entregas.Count trabajadores marcados</span>
+            <span class="text-muted small">
+                Sobran @jornada.ViandasSobrantes vianda(s)
+                @if (jornada.ViandasFaltantes > 0)
+                {
+                    <span style="color: var(--rojo-texto)">· se entregaron @jornada.ViandasFaltantes más de las que llegaron</span>
+                }
+            </span>
+        </div>
+        <div class="barra-avance" role="img" aria-label="@Model.TotalEntregadas entregadas, @Model.TotalNoCorresponde sin vianda, @Model.TotalIncidencias con problema y @Model.TotalPendientes pendientes">
+            <span style="width: @Ancho(Model.TotalEntregadas); background: var(--ok)"></span>
+            <span style="width: @Ancho(Model.TotalNoCorresponde); background: var(--suave)"></span>
+            <span style="width: @Ancho(Model.TotalIncidencias); background: var(--rojo-texto)"></span>
+        </div>
     </div>
 
     if (editable)
     {
         <div class="card card-modern p-3 mb-3">
-            <h6 class="fw-semibold">Paso 1: ¿Cuántas viandas llegaron?</h6>
+            <h2 class="h6 fw-semibold">Paso 1: ¿Cuántas viandas llegaron?</h2>
             <form asp-action="GuardarRecibidas" method="post" class="row g-2 align-items-end">
                 <input type="hidden" name="jornadaId" value="@jornada.Id" />
                 <input type="hidden" name="fecha" value="@fecha" />
                 <input type="hidden" name="turno" value="@Model.Turno" />
-                <div class="col-md-2"><label class="form-label small">Cantidad</label><input name="viandasRecibidas" type="number" min="0" max="10000" value="@jornada.ViandasRecibidas" class="form-control" required /></div>
-                <div class="col-md-7"><label class="form-label small">Observaciones del día</label><input name="observaciones" value="@jornada.Observaciones" maxlength="500" class="form-control" /></div>
-                <div class="col-md-3"><button class="btn btn-primary w-100"><i class="bi bi-save"></i> Guardar cantidad</button></div>
+                <div class="col-5 col-md-2"><label class="form-label small text-muted mb-1" for="recibidas">Cantidad</label><input id="recibidas" name="viandasRecibidas" type="number" min="0" max="10000" value="@jornada.ViandasRecibidas" class="form-control" required /></div>
+                <div class="col-7 col-md-7"><label class="form-label small text-muted mb-1" for="obsDia">Observaciones del día</label><input id="obsDia" name="observaciones" value="@jornada.Observaciones" maxlength="500" class="form-control" /></div>
+                <div class="col-12 col-md-3"><button class="btn btn-primary w-100"><i class="bi bi-save"></i> Guardar cantidad</button></div>
             </form>
         </div>
-
-        <div class="alert alert-light border small mb-3">
-            <strong>Paso 2: marque quién retiró su vianda.</strong>
-            <span class="d-block"><span class="badge bg-success">Entregada</span> la persona retiró la vianda (se guarda la hora).</span>
-            <span class="d-block"><span class="badge bg-secondary">No le corresponde</span> faltó o ese día no recibe vianda.</span>
-            <span class="d-block"><span class="badge bg-danger">Problema</span> pasó algo (vianda en mal estado, faltó, etc.). Primero escriba la nota.</span>
-            <span class="d-block"><span class="badge bg-light text-dark border">Deshacer</span> vuelve a dejarlo como pendiente.</span>
-        </div>
+        <p class="small text-muted mb-2">
+            <strong class="text-body">Paso 2:</strong> tocá <strong>Entregada</strong> cuando cada uno retira su vianda (se guarda la hora).
+            En <strong>Más</strong> podés escribir una nota, marcar que no le corresponde o avisar un problema. <strong>Deshacer</strong> lo vuelve a pendiente.
+        </p>
     }
     else if (!string.IsNullOrWhiteSpace(jornada.Observaciones))
     {
@@ -95,13 +122,13 @@ else
     <div class="card card-modern mb-3">
         <div class="p-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
             <div class="d-flex flex-wrap gap-2 align-items-center">
-                <input type="search" class="form-control form-control-sm buscador" placeholder="Buscar trabajador..." data-buscar="#tablaViandas" />
-                <div class="btn-group btn-group-sm" data-filtros="#tablaViandas">
-                    <button type="button" class="btn btn-outline-secondary active" data-filtro="">Todos (@Model.Entregas.Count)</button>
-                    <button type="button" class="btn btn-outline-secondary" data-filtro="Pendiente">Pendientes (@Model.TotalPendientes)</button>
-                    <button type="button" class="btn btn-outline-secondary" data-filtro="Entregada">Entregadas (@Model.TotalEntregadas)</button>
-                    <button type="button" class="btn btn-outline-secondary" data-filtro="NoCorresponde">No le corresponde (@Model.TotalNoCorresponde)</button>
-                    <button type="button" class="btn btn-outline-secondary" data-filtro="Incidencia">Problemas (@Model.TotalIncidencias)</button>
+                <input type="search" class="form-control buscador" placeholder="Buscar trabajador o legajo..." aria-label="Buscar trabajador" data-buscar="#tablaViandas" />
+                <div class="d-flex flex-wrap gap-2" data-filtros="#tablaViandas">
+                    <button type="button" class="btn btn-sm btn-neutro filtro-pastilla active" data-filtro="">Todos (@Model.Entregas.Count)</button>
+                    <button type="button" class="btn btn-sm btn-neutro filtro-pastilla" data-filtro="Pendiente">Pendientes (@Model.TotalPendientes)</button>
+                    <button type="button" class="btn btn-sm btn-neutro filtro-pastilla" data-filtro="Entregada">Entregadas (@Model.TotalEntregadas)</button>
+                    <button type="button" class="btn btn-sm btn-neutro filtro-pastilla" data-filtro="NoCorresponde">No le corresponde (@Model.TotalNoCorresponde)</button>
+                    <button type="button" class="btn btn-sm btn-neutro filtro-pastilla" data-filtro="Incidencia">Problemas (@Model.TotalIncidencias)</button>
                 </div>
             </div>
             @if (editable && Model.TotalPendientes > 0)
@@ -110,45 +137,75 @@ else
                     <input type="hidden" name="jornadaId" value="@jornada.Id" />
                     <input type="hidden" name="fecha" value="@fecha" />
                     <input type="hidden" name="turno" value="@Model.Turno" />
-                    <button class="btn btn-outline-success btn-sm"><i class="bi bi-check2-all"></i> Marcar todos los pendientes como entregadas</button>
+                    <button class="btn btn-primary"><i class="bi bi-check2-all"></i> Marcar los @Model.TotalPendientes pendientes como entregadas</button>
                 </form>
             }
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0" id="tablaViandas">
-                <thead class="table-light"><tr><th>Legajo</th><th>Trabajador</th><th>Estado actual</th><th>Hora</th><th>@(editable ? "Nota y acciones" : "Nota")</th></tr></thead>
+                <thead class="table-light"><tr><th>Legajo</th><th>Trabajador</th><th>Estado</th><th>Hora</th><th class="text-end">@(editable ? "Acción" : "Nota")</th></tr></thead>
                 <tbody>
                     @foreach (var e in Model.Entregas)
                     {
                         var etiqueta = e.Estado == "NoCorresponde" ? "No le corresponde" : e.Estado == "Incidencia" ? "Problema" : e.Estado;
-                        var color = e.Estado == "Entregada" ? "bg-success" : e.Estado == "Incidencia" ? "bg-danger" : e.Estado == "NoCorresponde" ? "bg-secondary" : "bg-warning text-dark";
+                        var color = e.Estado == "Entregada" ? "bg-success" : e.Estado == "Incidencia" ? "bg-danger" : e.Estado == "NoCorresponde" ? "bg-secondary" : "bg-warning";
                         <tr id="e@(e.Id)" data-estado="@e.Estado" data-texto="@($"{e.TrabajadorLegajo} {e.TrabajadorNombre}")">
-                            <td>@e.TrabajadorLegajo</td>
-                            <td class="fw-semibold">@e.TrabajadorNombre</td>
+                            <td class="text-muted">@e.TrabajadorLegajo</td>
+                            <td>
+                                <div>
+                                    <span class="fw-semibold">@e.TrabajadorNombre</span>
+                                    @if (editable && !string.IsNullOrWhiteSpace(e.Observaciones))
+                                    {
+                                        <span class="d-block small text-muted">Nota: @e.Observaciones</span>
+                                    }
+                                </div>
+                            </td>
                             <td><span class="badge @color">@etiqueta</span></td>
-                            <td>@(e.HoraEntrega?.ToString(@"hh\:mm") ?? "-")</td>
+                            <td class="text-muted">@(e.HoraEntrega?.ToString(@"hh\:mm") ?? "-")</td>
                             <td>
                                 @if (editable)
                                 {
-                                    <form asp-action="MarcarEntrega" method="post" class="d-flex flex-wrap gap-1">
+                                    <form asp-action="MarcarEntrega" method="post" class="d-flex flex-wrap justify-content-end gap-2 acciones-fila">
                                         <input type="hidden" name="entregaId" value="@e.Id" />
                                         <input type="hidden" name="fecha" value="@fecha" />
                                         <input type="hidden" name="turno" value="@Model.Turno" />
-                                        <input name="observaciones" value="@e.Observaciones" maxlength="500" placeholder="Nota (opcional)" class="form-control form-control-sm nota" />
-                                        @* El primer botón es el que se usa al presionar Enter dentro de la nota: guarda sin cambiar el estado *@
-                                        <button name="estado" value="@e.Estado" class="btn btn-outline-primary btn-sm" title="Guardar solo la nota"><i class="bi bi-save"></i> Guardar nota</button>
-                                        <button name="estado" value="Entregada" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> Entregada</button>
-                                        <button name="estado" value="NoCorresponde" class="btn btn-outline-secondary btn-sm"><i class="bi bi-dash-circle"></i> No le corresponde</button>
-                                        <button name="estado" value="Incidencia" class="btn btn-outline-danger btn-sm"><i class="bi bi-exclamation-triangle"></i> Problema</button>
-                                        @if (e.Estado != "Pendiente")
+                                        @* El menú va primero en el código: su botón "Guardar nota" es el que se usa al presionar Enter
+                                           dentro de la nota, y guarda sin cambiar el estado. En pantalla se ve a la derecha (order-2). *@
+                                        <div class="dropdown order-2">
+                                            <button type="button" class="btn btn-neutro dropdown-toggle w-100" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">Más</button>
+                                            <div class="dropdown-menu dropdown-menu-end menu-acciones">
+                                                <label class="form-label small text-muted mb-1" for="nota@(e.Id)">Nota (opcional)</label>
+                                                <input id="nota@(e.Id)" name="observaciones" value="@e.Observaciones" maxlength="500" placeholder="Ej.: llegó abierta" class="form-control mb-2" />
+                                                <div class="d-grid gap-2">
+                                                    <button name="estado" value="@e.Estado" class="btn btn-neutro"><i class="bi bi-save"></i> Guardar nota</button>
+                                                    @if (e.Estado != "Entregada" && e.Estado != "Pendiente")
+                                                    {
+                                                        <button name="estado" value="Entregada" class="btn btn-success"><i class="bi bi-check-lg"></i> Entregada</button>
+                                                    }
+                                                    @if (e.Estado != "NoCorresponde")
+                                                    {
+                                                        <button name="estado" value="NoCorresponde" class="btn btn-outline-secondary"><i class="bi bi-dash-circle"></i> No le corresponde</button>
+                                                    }
+                                                    @if (e.Estado != "Incidencia")
+                                                    {
+                                                        <button name="estado" value="Incidencia" class="btn btn-outline-danger"><i class="bi bi-exclamation-triangle"></i> Problema (escribí la nota)</button>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                        @if (e.Estado == "Pendiente")
                                         {
-                                            <button name="estado" value="Pendiente" class="btn btn-light border btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Deshacer</button>
+                                            <button name="estado" value="Entregada" class="btn btn-success order-1 px-3"><i class="bi bi-check-lg"></i> Entregada</button>
+                                        }
+                                        else
+                                        {
+                                            <button name="estado" value="Pendiente" class="btn btn-neutro order-1"><i class="bi bi-arrow-counterclockwise"></i> Deshacer</button>
                                         }
                                     </form>
                                 }
                                 else
                                 {
-                                    @e.Observaciones
+                                    <span class="d-block text-md-end">@e.Observaciones</span>
                                 }
                             </td>
                         </tr>
@@ -166,7 +223,7 @@ else
                 <input type="hidden" name="jornadaId" value="@jornada.Id" />
                 <input type="hidden" name="fecha" value="@fecha" />
                 <input type="hidden" name="turno" value="@Model.Turno" />
-                <button class="btn btn-dark"><i class="bi bi-lock"></i> Cerrar el día</button>
+                <button class="btn btn-secondary"><i class="bi bi-lock"></i> Cerrar el día</button>
             </form>
         </div>
     }
@@ -176,7 +233,7 @@ else
             <input type="hidden" name="jornadaId" value="@jornada.Id" />
             <input type="hidden" name="fecha" value="@fecha" />
             <input type="hidden" name="turno" value="@Model.Turno" />
-            <button class="btn btn-outline-dark"><i class="bi bi-unlock"></i> Reabrir el día</button>
+            <button class="btn btn-neutro"><i class="bi bi-unlock"></i> Reabrir el día</button>
         </form>
     }
 }

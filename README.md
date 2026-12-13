@@ -12,7 +12,9 @@ El proyecto implementa una arquitectura **MVC con separación estricta por capas
 - **Data/**: `ConfiguracionBaseDatos.cs` y `Conexion.cs` para la gestión centralizada de conexiones `SqlConnection`.
 - **Repositories/**: Acceso a datos con **ADO.NET puro**, consultas SQL 100% parametrizadas y **transacciones SQL (`SqlTransaction` + `UPDLOCK`)** para garantizar integridad en inventario de herramientas, materiales y viandas.
 - **Services/**: Reglas de negocio, validaciones, auditoría y exportación a **Excel (`ClosedXML`)** y **PDF (`QuestPDF`)**.
-- **Views/ y wwwroot/**: Interfaz responsive con **Bootstrap 5**, Bootstrap Icons, CSS personalizado, JavaScript y logotipo corporativo editable en `wwwroot/images/logo-empresa.svg`.
+- **Views/ y wwwroot/**: Interfaz responsive con **Bootstrap 5**, Bootstrap Icons, CSS personalizado y JavaScript, con modo claro y oscuro.
+
+Desarrollado con el apoyo de **Claude** (Anthropic) como asistente de programación.
 - **Database/**: Scripts SQL (`BaseDeDatosDemo.sql`, `RestablecerAdmin.sql` y `Esquema.sql`, que la aplicación usa para armar las copias de seguridad).
 
 ## Requisitos Previos
@@ -84,6 +86,13 @@ Los asigna el sistema al guardar y no se editan: materiales `MAT-001`, herramien
 ## Reportes por rol
 
 Administrador y supervisor ven todos. El encargado de personal ve asistencias y personal; el de viandas, los tres de viandas; el de pañol, las entregas de herramientas; el de materiales, bajo stock y movimientos.
+
+## Diseño y modo oscuro
+
+- Colores azul y naranja, con el menú agrupado en **Día a día**, **Pañol y stock** y **Gestión**.
+- El botón **Modo oscuro / Modo claro** de la barra superior cambia el tema y lo recuerda en ese navegador. La primera vez usa el modo del dispositivo.
+- En el celular el menú se abre con el botón de las tres rayas y las tablas se ven como tarjetas, con botones más grandes.
+- Los colores están en `wwwroot/css/site.css`, al principio del archivo.
 
 ## Uso rápido de Viandas
 
