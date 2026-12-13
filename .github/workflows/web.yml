@@ -1,0 +1,95 @@
+name: Web - compilar y probar la API
+
+# En cada push, en cualquier rama: compila la web y prueba la API del celular
+# contra SQL Server con la base demo (datos inventados).
+on:
+  push:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+# Si llegan varios pushes seguidos a la misma rama, solo se prueba el último.
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Compilar y probar la API
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Compilar
+        run: dotnet build GestionIntegralObras.sln -c Release
+
+      # La contraseña de SQL Server se inventa en cada corrida: no queda escrita en ningún lado.
+      - name: Arrancar SQL Server
+        run: |
+          SA_CLAVE="Prueba-$(openssl rand -hex 12)"
+          echo "::add-mask::$SA_CLAVE"
+          echo "SA_CLAVE=$SA_CLAVE" >> "$GITHUB_ENV"
+          docker run -d --name sql -p 1433:1433 \
+            -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e "MSSQL_SA_PASSWORD=$SA_CLAVE" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 60); do
+            if docker exec sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_CLAVE" -C -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server listo"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs sql | tail -30
+          echo "SQL Server no arrancó"; exit 1
+
+      - name: Crear la base demo
+        run: |
+          docker cp GestionIntegralObras.Web/Database/BaseDeDatosDemo.sql sql:/tmp/demo.sql
+          docker exec sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_CLAVE" -C -b -i /tmp/demo.sql > /dev/null
+          docker exec sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_CLAVE" -C -h -1 \
+            -d GestionIntegralObrasDB_Demo -Q "SET NOCOUNT ON; SELECT CONCAT(COUNT(*), ' trabajadores de prueba') FROM dbo.Trabajadores"
+
+      - name: Arrancar la web
+        working-directory: GestionIntegralObras.Web
+        run: |
+          export ASPNETCORE_ENVIRONMENT=Production
+          export ConnectionStrings__DefaultConnection="Server=localhost,1433;Database=GestionIntegralObrasDB_Demo;User Id=sa;Password=$SA_CLAVE;TrustServerCertificate=True;MultipleActiveResultSets=True;"
+          nohup dotnet bin/Release/net8.0/GestionIntegralObras.Web.dll --urls http://127.0.0.1:5280 > "$RUNNER_TEMP/web.log" 2>&1 &
+          # Lista cuando la API responde 401 (pide ingresar)
+          for i in $(seq 1 30); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5280/api/sesion/yo)" = "401" ]; then
+              echo "Web lista"; exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/web.log"; exit 1
+
+      - name: Probar la API
+        run: python3 -I pruebas/probar_api.py http://127.0.0.1:5280
+
+      - name: La web sigue mostrando el ingreso
+        run: |
+          codigo="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5280/Usuarios/Login)"
+          echo "Página de ingreso: $codigo"
+          test "$codigo" = "200"
+
+      # Los scripts de herramientas/ (firewall para el celular) no pueden tener errores de sintaxis.
+      - name: Revisar los scripts de PowerShell
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem herramientas -Filter *.ps1) {
+            $errores = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$errores)
+            if ($errores) { $errores; throw "Errores en $($script.Name)" }
+            Write-Host "$($script.Name): sin errores"
+          }
+
+      - name: Log de la web
+        if: always()
+        run: cat "$RUNNER_TEMP/web.log" 2>/dev/null || true
