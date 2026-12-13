@@ -1,0 +1,94 @@
+### Pruebas de la API del celular desde Visual Studio
+### 1) Iniciá la web con el perfil «Celular (Wi-Fi)».
+### 2) Tocá «Enviar solicitud» arriba de cada pedido, en orden. El token del ingreso se usa solo en los demás.
+### Usá la base demo: estos pedidos cargan datos (viandas, asistencia, pañol).
+
+@base = http://localhost:5280
+@hoy = 2026-12-13
+@usuario = admin
+@clave = Admin123!
+
+### Ingresar (con la contraseña inicial pide cambiarla: usá «Cambiar contraseña»)
+# @name ingresar
+POST {{base}}/api/sesion/ingresar
+Content-Type: application/json
+
+{
+  "usuario": "{{usuario}}",
+  "clave": "{{clave}}"
+}
+
+### Quién soy y qué puedo hacer
+GET {{base}}/api/sesion/yo
+Authorization: Bearer {{ingresar.response.body.$.token}}
+
+### Cambiar contraseña (después volvé a «Ingresar» con la nueva, cambiando @clave)
+POST {{base}}/api/sesion/cambiar-clave
+Authorization: Bearer {{ingresar.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "claveActual": "{{clave}}",
+  "claveNueva": "una-clave-nueva"
+}
+
+### Renovar la sesión sin contraseña
+POST {{base}}/api/sesion/renovar
+Content-Type: application/json
+
+{
+  "tokenRenovar": "{{ingresar.response.body.$.tokenRenovar}}"
+}
+
+### ---------- Viandas ----------
+
+### Ver el día (turnos: Desayuno, Almuerzo, Merienda, Cena)
+GET {{base}}/api/viandas?fecha={{hoy}}&turno=Almuerzo
+Authorization: Bearer {{ingresar.response.body.$.token}}
+
+### Iniciar el control
+POST {{base}}/api/viandas/iniciar
+Authorization: Bearer {{ingresar.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "fecha": "{{hoy}}",
+  "turno": "Almuerzo"
+}
+
+### Marcar una vianda (cambiá el 1 por el id de una entrega). Estados: Pendiente, Entregada, NoCorresponde, Incidencia
+POST {{base}}/api/viandas/entregas/1
+Authorization: Bearer {{ingresar.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "estado": "Entregada"
+}
+
+### ---------- Asistencia ----------
+
+### Ver el día: registros y quiénes faltan cargar
+GET {{base}}/api/asistencia?fecha={{hoy}}
+Authorization: Bearer {{ingresar.response.body.$.token}}
+
+### Registrar una entrada (cambiá el trabajadorId). Estados: Presente, Tardanza, Ausente, Justificado
+POST {{base}}/api/asistencia/entradas
+Authorization: Bearer {{ingresar.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "trabajadorId": 1,
+  "fecha": "{{hoy}}",
+  "hora": "08:00",
+  "estado": "Presente"
+}
+
+### ---------- Pañol ----------
+
+### Entregas con algo sin devolver
+GET {{base}}/api/panol/entregas
+Authorization: Bearer {{ingresar.response.body.$.token}}
+
+### Herramientas disponibles, trabajadores y obras para una entrega nueva
+GET {{base}}/api/panol/opciones
+Authorization: Bearer {{ingresar.response.body.$.token}}

@@ -19,15 +19,18 @@ namespace GestionIntegralObras.Web.Controllers
         private readonly ProtectorIngreso _protector;
         private readonly IWebHostEnvironment _entorno;
         private readonly ILogger<UsuariosController> _logger;
+        private readonly ClavesService _claves;
 
         public UsuariosController(IUsuariosRepository repo, IAsistenciaRepository auditoria,
-            ProtectorIngreso protector, IWebHostEnvironment entorno, ILogger<UsuariosController> logger)
+            ProtectorIngreso protector, IWebHostEnvironment entorno, ILogger<UsuariosController> logger,
+            ClavesService claves)
         {
             _repo = repo;
             _auditoria = auditoria;
             _protector = protector;
             _entorno = entorno;
             _logger = logger;
+            _claves = claves;
         }
 
         [AllowAnonymous]
@@ -281,33 +284,12 @@ namespace GestionIntegralObras.Web.Controllers
             }
         }
 
-        private async Task<bool> VerificarPasswordAsync(Usuario usuario, string password)
-        {
-            // Los scripts SQL dejan un hash provisorio: en el primer ingreso se reemplaza por uno real
-            if (usuario.PasswordHash == SeguridadIngreso.HashProvisorio)
-            {
-                if (password != SeguridadIngreso.ClaveInicial) return false;
-                usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
-                await _repo.ActualizarPasswordHashAsync(usuario.Id, usuario.PasswordHash);
-                return true;
-            }
-            try
-            {
-                return BCrypt.Net.BCrypt.Verify(password, usuario.PasswordHash);
-            }
-            catch
-            {
-                return false;
-            }
-        }
+        // Las reglas viven en ClavesService para que la API del celular use las mismas
+        private Task<bool> VerificarPasswordAsync(Usuario usuario, string password)
+            => _claves.VerificarAsync(usuario, password);
 
         private static void ValidarPasswordNueva(string? password)
-        {
-            if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
-                throw new InvalidOperationException("La contraseña debe tener al menos 8 caracteres.");
-            if (password.Equals(SeguridadIngreso.ClaveInicial, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Esa es la contraseña inicial del sistema. Elegí otra.");
-        }
+            => ClavesService.ValidarNueva(password);
 
         private Task AuditarAsync(string accion, int usuarioAfectadoId, string detalle)
             => _auditoria.RegistrarAuditoriaAsync(ObtenerUsuarioActualId(), "Usuarios", accion, "Usuario", usuarioAfectadoId, detalle);

@@ -105,6 +105,24 @@ Administrador y supervisor ven todos. El encargado de personal ve asistencias y 
 
 En **Reportes** elegir *Viandas: resumen mensual por trabajador* (o el botón **Resumen del mes** en Viandas). Muestra por persona las viandas entregadas por turno, el total y los días, y se puede descargar en Excel o PDF.
 
+## App del celular (API)
+
+La app Android no se conecta a SQL Server: usa una API dentro de esta misma web (`Controllers/Api/`), con los mismos servicios, reglas y roles que las pantallas.
+
+- **Ingreso:** `POST /api/sesion/ingresar` con usuario y contraseña devuelve un token, que vale 8 horas y se renueva sin contraseña durante 14 días con `POST /api/sesion/renovar`. Rigen las mismas reglas que en la web: bloqueo por intentos fallidos y cambio obligatorio de la contraseña inicial. Si al usuario se le cambia la contraseña o el rol, o se lo desactiva, sus tokens dejan de valer.
+- **Viandas** (`/api/viandas`): ver el día, iniciar, marcar entregas, cargar recibidas y cerrar. Reabrir un día queda en la web.
+- **Asistencia** (`/api/asistencia`): ver el día, registrar entradas, presentes de todos y salidas. Corregir o borrar con motivo queda en la web.
+- **Pañol** (`/api/panol`): entregas pendientes, entrega nueva y devoluciones.
+- A los trabajadores la API los manda solo con id, nombre, legajo y sector: nunca con DNI, CUIL ni fecha de nacimiento.
+
+**Probar con el celular en la misma red Wi-Fi:**
+
+1. Ejecutar `herramientas/abrir-puerto-celular.cmd` (doble clic). Abre el puerto 5280 en el firewall, solo para redes privadas, y muestra la dirección que hay que poner en la app. `cerrar-puerto-celular.cmd` lo vuelve a cerrar.
+2. En Visual Studio, iniciar con el perfil **Celular (Wi-Fi)**.
+3. Para probar la API sin el celular, abrir `GestionIntegralObras.Web/Api.http` en Visual Studio y enviar los pedidos.
+
+`pruebas/probar_api.py` prueba la API completa contra una base demo **recién creada**. Cambia las contraseñas de prueba y carga datos, así que nunca hay que correrla contra una base real.
+
 ## Uso sin internet
 
 Al compilar, `libman.json` descarga Bootstrap y sus íconos a `wwwroot/lib`. Desde ese momento la aplicación usa esa copia local. Si la carpeta no existe, los toma de internet.
@@ -126,5 +144,6 @@ En **Reportes** se elige el reporte y los filtros, y después **Ver en pantalla*
 - Usar **HTTPS** (certificado del hosting).
 - Configurar la cadena de conexión del servidor con la variable de entorno `ConnectionStrings__DefaultConnection`, sin guardar contraseñas en el repositorio.
 - Revisar la zona horaria del servidor: la fecha de "hoy" y las horas salen de su reloj.
+- Las sesiones de la web y los tokens del celular se cifran con las claves de *Data Protection* de ASP.NET Core. El hosting tiene que guardarlas en un lugar permanente; si no, cada reinicio del sitio cierra todas las sesiones y hay que volver a ingresar en el celular.
 - .NET 8 dejó de tener soporte el 10/11/2026: conviene pasar a .NET 10 antes de publicar.
 - No usar la base de demostración como base real.
