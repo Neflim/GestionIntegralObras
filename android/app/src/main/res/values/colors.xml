@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Azul de la barra de la web. -->
+    <color name="icono_fondo">#0B3A66</color>
+    <color name="fondo_inicio">#F3F5F8</color>
+</resources>

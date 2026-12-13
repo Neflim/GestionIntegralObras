@@ -85,6 +85,9 @@ def ingresar_y_cambiar(usuario):
 
 # ---------------- Sesión ----------------
 
+c, js = pedir("GET", "/api/estado")
+esperar("estado sin ingresar: es esta web", c == 200 and js["app"] == "Gestión Obras" and js["versionApi"] >= 1, f"{c} {js}")
+
 c, js = pedir("GET", "/api/viandas")
 esperar("sin token: 401", c == 401, c)
 

@@ -17,3 +17,12 @@ appsettings.*.local.json
 
 # Bootstrap y sus íconos: los baja LibMan al compilar (ver libman.json)
 GestionIntegralObras.Web/wwwroot/lib/
+
+# App Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore

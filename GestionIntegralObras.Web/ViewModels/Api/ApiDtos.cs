@@ -47,6 +47,8 @@ namespace GestionIntegralObras.Web.ViewModels.Api
 
     public record ErrorDto(string Error, string? Codigo = null);
 
+    public record EstadoDto(string App, int VersionApi);
+
     public record MensajeDto(string Mensaje, int? Cantidad = null, int? Id = null);
 
     public record TrabajadorDto(int Id, string Nombre, string Legajo, string Sector);

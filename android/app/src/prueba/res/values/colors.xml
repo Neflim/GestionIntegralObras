@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- La versión de prueba tiene el ícono naranja, para no confundirla con la final. -->
+    <color name="icono_fondo">#C25E0E</color>
+</resources>

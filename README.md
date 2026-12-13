@@ -125,6 +125,25 @@ La app Android no se conecta a SQL Server: usa una API dentro de esta misma web 
 
 En cada push, GitHub Actions (`.github/workflows/web.yml`) compila la web, levanta SQL Server con la base demo y corre esa prueba. El resultado se ve en la pestaña **Actions** del repositorio.
 
+## App Android (`android/`)
+
+La app está hecha en Kotlin con Jetpack Compose, con la misma estructura y las mismas versiones que Cuentas Claras y la Mezcladora (AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00, Gradle 9.9.4). Tiene los colores de la web, en modo claro y oscuro, y no lleva el logo ni el nombre de ninguna empresa.
+
+Hay dos versiones, que se pueden tener instaladas a la vez:
+
+| Versión | Nombre en el celular | Se conecta a |
+| :--- | :--- | :--- |
+| **prueba** | Obras (prueba), ícono naranja | La PC en el mismo Wi-Fi, por http (`http://IP-de-la-PC:5280`) |
+| **final** | Gestión Obras, ícono azul | La web hosteada, solo por https |
+
+- Se ingresa con el mismo usuario y contraseña de la web. El menú muestra solo lo que permite el rol de cada usuario.
+- La sesión queda guardada en el celular, con los tokens cifrados con el Keystore de Android. Si no hay señal al abrir la app, se muestra lo último guardado.
+- Para compilarla: `cd android` y `./gradlew assemblePruebaDebug` (o `assembleFinalRelease`).
+- Para correr las pruebas: `./gradlew testPruebaDebugUnitTest`. Con la variable `API_PRUEBA=http://127.0.0.1:5280` también prueba contra una web corriendo con la base demo.
+- Para sacar capturas de las pantallas sin emulador: `./gradlew testPruebaDebugUnitTest -Pcapturas`. Quedan en `android/app/build/capturas/`.
+
+La firma usa la misma clave que Cuentas Claras, con los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` y `ANDROID_KEY_ALIAS` (alias `cuentasclaras`). Sin esos secretos, el APK se firma con una clave temporal.
+
 ## Uso sin internet
 
 Al compilar, `libman.json` descarga Bootstrap y sus íconos a `wwwroot/lib`. Desde ese momento la aplicación usa esa copia local. Si la carpeta no existe, los toma de internet.
