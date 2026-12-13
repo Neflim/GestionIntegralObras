@@ -123,6 +123,8 @@ La app Android no se conecta a SQL Server: usa una API dentro de esta misma web 
 
 `pruebas/probar_api.py` prueba la API completa contra una base demo **recién creada**. Cambia las contraseñas de prueba y carga datos, así que nunca hay que correrla contra una base real.
 
+En cada push, GitHub Actions (`.github/workflows/web.yml`) compila la web, levanta SQL Server con la base demo y corre esa prueba. El resultado se ve en la pestaña **Actions** del repositorio.
+
 ## Uso sin internet
 
 Al compilar, `libman.json` descarga Bootstrap y sus íconos a `wwwroot/lib`. Desde ese momento la aplicación usa esa copia local. Si la carpeta no existe, los toma de internet.
