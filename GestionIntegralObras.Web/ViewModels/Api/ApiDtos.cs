@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using GestionIntegralObras.Web.Helpers;
 
 // Datos que viajan entre la API y la app del celular (JSON).
 // Fechas como "yyyy-MM-dd" y horas como "HH:mm", en texto, para que la app no dependa de formatos de .NET.
@@ -176,6 +177,9 @@ namespace GestionIntegralObras.Web.ViewModels.Api
 
         [StringLength(500, ErrorMessage = "Las observaciones pueden tener hasta 500 caracteres.")]
         public string? Observaciones { get; set; }
+
+        /// <summary>Cuándo se cargó en el celular ("año-mes-día horas:minutos"), por si llega más tarde por falta de señal.</summary>
+        public string? FechaHora { get; set; }
     }
 
     public class DevolucionPedido
@@ -188,5 +192,8 @@ namespace GestionIntegralObras.Web.ViewModels.Api
 
         [StringLength(500, ErrorMessage = "Las observaciones pueden tener hasta 500 caracteres.")]
         public string? Observaciones { get; set; }
+
+        /// <summary>Cuándo se cargó en el celular ("año-mes-día horas:minutos"), por si llega más tarde por falta de señal.</summary>
+        public string? FechaHora { get; set; }
     }
 }

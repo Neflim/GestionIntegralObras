@@ -22,7 +22,7 @@ namespace GestionIntegralObras.Web.Controllers
 
         public async Task<IActionResult> Index(DateTime? fechaDesde, DateTime? fechaHasta, int? trabajadorId, string? sector)
         {
-            var desde = fechaDesde ?? DateTime.Today;
+            var desde = fechaDesde ?? Reloj.Hoy;
             var hasta = fechaHasta ?? desde;
             if (desde > hasta) (desde, hasta) = (hasta, desde);
 
@@ -73,7 +73,7 @@ namespace GestionIntegralObras.Web.Controllers
         {
             try
             {
-                var cantidad = await _asistenciaService.RegistrarPresentesFaltantesAsync(fecha, horaEntrada ?? DateTime.Now.TimeOfDay, ObtenerUsuarioActualId());
+                var cantidad = await _asistenciaService.RegistrarPresentesFaltantesAsync(fecha, horaEntrada ?? Reloj.HoraActual, ObtenerUsuarioActualId());
                 TempData["Exito"] = $"{cantidad} trabajador(es) marcados como presentes.";
             }
             catch (Exception ex)
@@ -90,7 +90,7 @@ namespace GestionIntegralObras.Web.Controllers
         {
             try
             {
-                await _asistenciaService.RegistrarSalidaAsync(asistenciaId, horaSalida ?? DateTime.Now.TimeOfDay, ObtenerUsuarioActualId(), null);
+                await _asistenciaService.RegistrarSalidaAsync(asistenciaId, horaSalida ?? Reloj.HoraActual, ObtenerUsuarioActualId(), null);
                 TempData["Exito"] = "Salida registrada.";
             }
             catch (Exception ex)

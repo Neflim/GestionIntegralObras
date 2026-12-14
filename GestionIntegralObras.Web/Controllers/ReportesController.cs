@@ -88,6 +88,6 @@ namespace GestionIntegralObras.Web.Controllers
         private bool PuedeVer(ReporteFiltroViewModel filtro) => PermisosReportes.Permitido(User, filtro.TipoReporte);
 
         private static string NombreArchivo(ReporteFiltroViewModel r, string extension)
-            => $"Reporte_{r.TipoReporte}_{DateTime.Now:yyyyMMdd_HHmm}.{extension}";
+            => $"Reporte_{r.TipoReporte}_{Reloj.Ahora:yyyyMMdd_HHmm}.{extension}";
     }
 }

@@ -3,6 +3,7 @@ using GestionIntegralObras.Web.ViewModels.Api;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Controllers.Api
 {
@@ -29,7 +30,7 @@ namespace GestionIntegralObras.Web.Controllers.Api
         [HttpGet]
         public Task<IActionResult> Dia(string? fecha) => EjecutarAsync(async () =>
         {
-            var dia = string.IsNullOrWhiteSpace(fecha) ? DateTime.Today : LeerFecha(fecha);
+            var dia = string.IsNullOrWhiteSpace(fecha) ? Reloj.Hoy : LeerFecha(fecha);
             var registros = await _asistencia.ConsultarAsync(dia, dia);
             var cargados = registros.Select(a => a.TrabajadorId).ToHashSet();
 
@@ -64,7 +65,7 @@ namespace GestionIntegralObras.Web.Controllers.Api
         [Authorize(AuthenticationSchemes = BearerTokenDefaults.AuthenticationScheme, Roles = RolesApi.EditarAsistencia)]
         public Task<IActionResult> RegistrarPresentes(PresentesPedido pedido) => EjecutarAsync(async () =>
         {
-            var hora = LeerHora(pedido.Hora) ?? DateTime.Now.TimeOfDay;
+            var hora = LeerHora(pedido.Hora) ?? Reloj.HoraActual;
             var cantidad = await _asistencia.RegistrarPresentesFaltantesAsync(LeerFecha(pedido.Fecha), hora, UsuarioId);
             return Ok(new MensajeDto($"{cantidad} trabajador(es) marcados como presentes.", cantidad));
         });
@@ -74,7 +75,7 @@ namespace GestionIntegralObras.Web.Controllers.Api
         [Authorize(AuthenticationSchemes = BearerTokenDefaults.AuthenticationScheme, Roles = RolesApi.EditarAsistencia)]
         public Task<IActionResult> RegistrarSalida(int id, SalidaPedido pedido) => EjecutarAsync(async () =>
         {
-            var hora = LeerHora(pedido.Hora) ?? DateTime.Now.TimeOfDay;
+            var hora = LeerHora(pedido.Hora) ?? Reloj.HoraActual;
             var nota = string.IsNullOrWhiteSpace(pedido.Observaciones) ? null : pedido.Observaciones.Trim();
             await _asistencia.RegistrarSalidaAsync(id, hora, UsuarioId, nota);
             return Ok(new MensajeDto("Salida registrada."));

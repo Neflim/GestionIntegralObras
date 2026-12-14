@@ -61,10 +61,11 @@ namespace GestionIntegralObras.Web.Repositories
             using var conn = await _conexion.AbrirConexionAsync();
             using var tx = conn.BeginTransaction();
             h.Codigo = await Codigos.LeerSiguienteAsync(conn, tx, "dbo.Herramientas", "Codigo", Codigos.PrefijoHerramienta, 3);
-            var sql = @"INSERT INTO dbo.Herramientas (Codigo, Nombre, Descripcion, CategoriaId, CantidadTotal, CantidadDisponible, Estado, Observaciones)
+            var sql = @"INSERT INTO dbo.Herramientas (Codigo, Nombre, Descripcion, CategoriaId, CantidadTotal, CantidadDisponible, Estado, Observaciones, FechaCreacion)
                         OUTPUT INSERTED.Id
-                        VALUES (@Codigo, @Nombre, @Descripcion, @CategoriaId, @CantidadTotal, @CantidadDisponible, @Estado, @Observaciones)";
+                        VALUES (@Codigo, @Nombre, @Descripcion, @CategoriaId, @CantidadTotal, @CantidadDisponible, @Estado, @Observaciones, @Ahora)";
             using var cmd = new SqlCommand(sql, conn, tx);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             cmd.Parameters.AddWithValue("@Codigo", h.Codigo);
             cmd.Parameters.AddWithValue("@Nombre", h.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)h.Descripcion ?? DBNull.Value);
@@ -253,9 +254,9 @@ namespace GestionIntegralObras.Web.Repositories
                 await updCmd.ExecuteNonQueryAsync();
 
                 // 3. Insertar entrega
-                var insSql = @"INSERT INTO dbo.EntregasHerramientas (HerramientaId, TrabajadorId, ObraId, Cantidad, CantidadDevuelta, UsuarioResponsableId, EstadoInicial, EstadoEntrega, Observaciones)
+                var insSql = @"INSERT INTO dbo.EntregasHerramientas (HerramientaId, TrabajadorId, ObraId, Cantidad, CantidadDevuelta, UsuarioResponsableId, EstadoInicial, EstadoEntrega, Observaciones, FechaHoraEntrega)
                                OUTPUT INSERTED.Id
-                               VALUES (@HerramientaId, @TrabajadorId, @ObraId, @Cantidad, 0, @UsuarioResponsableId, @EstadoInicial, 'Pendiente', @Observaciones)";
+                               VALUES (@HerramientaId, @TrabajadorId, @ObraId, @Cantidad, 0, @UsuarioResponsableId, @EstadoInicial, 'Pendiente', @Observaciones, @Ahora)";
                 using var insCmd = new SqlCommand(insSql, conn, tx);
                 insCmd.Parameters.AddWithValue("@HerramientaId", e.HerramientaId);
                 insCmd.Parameters.AddWithValue("@TrabajadorId", e.TrabajadorId);
@@ -264,6 +265,8 @@ namespace GestionIntegralObras.Web.Repositories
                 insCmd.Parameters.AddWithValue("@UsuarioResponsableId", e.UsuarioResponsableId);
                 insCmd.Parameters.AddWithValue("@EstadoInicial", e.EstadoInicial);
                 insCmd.Parameters.AddWithValue("@Observaciones", (object?)e.Observaciones ?? DBNull.Value);
+                // Desde la web, ahora; desde el celular, cuando se cargó (puede llegar más tarde sin señal)
+                insCmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = e.FechaHoraEntrega == default ? Reloj.Ahora : e.FechaHoraEntrega;
                 int entregaId = Convert.ToInt32(await insCmd.ExecuteScalarAsync());
 
                 tx.Commit();
@@ -299,14 +302,15 @@ namespace GestionIntegralObras.Web.Repositories
                     throw new InvalidOperationException($"No puede devolver {d.CantidadDevuelta}. Cantidad pendiente: {pendiente}.");
 
                 // Insertar devolución
-                var insSql = @"INSERT INTO dbo.DevolucionesHerramientas (EntregaHerramientaId, CantidadDevuelta, EstadoDevolucion, UsuarioResponsableId, Observaciones)
-                               VALUES (@EntregaId, @CantidadDevuelta, @EstadoDevolucion, @UsuarioId, @Observaciones)";
+                var insSql = @"INSERT INTO dbo.DevolucionesHerramientas (EntregaHerramientaId, CantidadDevuelta, EstadoDevolucion, UsuarioResponsableId, Observaciones, FechaHoraDevolucion)
+                               VALUES (@EntregaId, @CantidadDevuelta, @EstadoDevolucion, @UsuarioId, @Observaciones, @Ahora)";
                 using var insCmd = new SqlCommand(insSql, conn, tx);
                 insCmd.Parameters.AddWithValue("@EntregaId", d.EntregaHerramientaId);
                 insCmd.Parameters.AddWithValue("@CantidadDevuelta", d.CantidadDevuelta);
                 insCmd.Parameters.AddWithValue("@EstadoDevolucion", d.EstadoDevolucion);
                 insCmd.Parameters.AddWithValue("@UsuarioId", d.UsuarioResponsableId);
                 insCmd.Parameters.AddWithValue("@Observaciones", (object?)d.Observaciones ?? DBNull.Value);
+                insCmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = d.FechaHoraDevolucion == default ? Reloj.Ahora : d.FechaHoraDevolucion;
                 await insCmd.ExecuteNonQueryAsync();
 
                 int nuevaDevuelta = cantidadDevuelta + d.CantidadDevuelta;

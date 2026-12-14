@@ -1,3 +1,5 @@
+using GestionIntegralObras.Web.Helpers;
+
 namespace GestionIntegralObras.Web.Models.Personal
 {
     public class Trabajador
@@ -25,7 +27,7 @@ namespace GestionIntegralObras.Web.Models.Personal
             get
             {
                 if (!FechaNacimiento.HasValue) return null;
-                var hoy = DateTime.Today;
+                var hoy = Reloj.Hoy;
                 var edad = hoy.Year - FechaNacimiento.Value.Year;
                 if (FechaNacimiento.Value.Date > hoy.AddYears(-edad)) edad--;
                 return edad;

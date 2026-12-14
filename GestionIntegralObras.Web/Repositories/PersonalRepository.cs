@@ -2,6 +2,7 @@ using GestionIntegralObras.Web.Data;
 using GestionIntegralObras.Web.Models.Personal;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Repositories
 {
@@ -74,9 +75,9 @@ namespace GestionIntegralObras.Web.Repositories
 
         private static SqlCommand ComandoAlta(SqlConnection conn, SqlTransaction? tx, Trabajador t)
         {
-            var sql = @"INSERT INTO dbo.Trabajadores (Nombre, Apellido, DNI, Legajo, Sector, Puesto, FechaIngreso, Estado, Observaciones, CUIL, FechaNacimiento)
+            var sql = @"INSERT INTO dbo.Trabajadores (Nombre, Apellido, DNI, Legajo, Sector, Puesto, FechaIngreso, Estado, Observaciones, CUIL, FechaNacimiento, FechaCreacion)
                         OUTPUT INSERTED.Id
-                        VALUES (@Nombre, @Apellido, @DNI, @Legajo, @Sector, @Puesto, @FechaIngreso, @Estado, @Observaciones, @CUIL, @FechaNacimiento)";
+                        VALUES (@Nombre, @Apellido, @DNI, @Legajo, @Sector, @Puesto, @FechaIngreso, @Estado, @Observaciones, @CUIL, @FechaNacimiento, @Ahora)";
             var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@Nombre", t.Nombre);
             cmd.Parameters.AddWithValue("@Apellido", t.Apellido);
@@ -89,6 +90,7 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@FechaNacimiento", (object?)t.FechaNacimiento?.Date ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Estado", t.Estado);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)t.Observaciones ?? DBNull.Value);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             return cmd;
         }
 
@@ -100,7 +102,7 @@ namespace GestionIntegralObras.Web.Repositories
                             Sector = @Sector, Puesto = @Puesto, FechaIngreso = @FechaIngreso,
                             Estado = @Estado, Observaciones = @Observaciones,
                             CUIL = @CUIL, FechaNacimiento = @FechaNacimiento,
-                            FechaBaja = CASE WHEN @Estado = 'Inactivo' THEN COALESCE(FechaBaja, CAST(GETDATE() AS DATE)) ELSE NULL END,
+                            FechaBaja = CASE WHEN @Estado = 'Inactivo' THEN COALESCE(FechaBaja, @Hoy) ELSE NULL END,
                             MotivoBaja = CASE WHEN @Estado = 'Inactivo' THEN MotivoBaja ELSE NULL END
                         WHERE Id = @Id";
             using var cmd = new SqlCommand(sql, conn);
@@ -116,6 +118,7 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@FechaNacimiento", (object?)t.FechaNacimiento?.Date ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Estado", t.Estado);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)t.Observaciones ?? DBNull.Value);
+            cmd.Parameters.Add("@Hoy", System.Data.SqlDbType.Date).Value = Reloj.Hoy;
             await cmd.ExecuteNonQueryAsync();
         }
 
@@ -123,11 +126,12 @@ namespace GestionIntegralObras.Web.Repositories
         {
             using var conn = await _conexion.AbrirConexionAsync();
             var sql = @"UPDATE dbo.Trabajadores
-                        SET Estado = 'Inactivo', FechaBaja = CAST(GETDATE() AS DATE), MotivoBaja = @MotivoBaja
+                        SET Estado = 'Inactivo', FechaBaja = @Hoy, MotivoBaja = @MotivoBaja
                         WHERE Id = @Id";
             using var cmd = new SqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Id", id);
             cmd.Parameters.AddWithValue("@MotivoBaja", motivoBaja);
+            cmd.Parameters.Add("@Hoy", System.Data.SqlDbType.Date).Value = Reloj.Hoy;
             await cmd.ExecuteNonQueryAsync();
         }
 

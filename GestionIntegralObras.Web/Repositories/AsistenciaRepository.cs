@@ -2,6 +2,7 @@ using GestionIntegralObras.Web.Data;
 using GestionIntegralObras.Web.Models.Asistencia;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Repositories
 {
@@ -79,9 +80,9 @@ namespace GestionIntegralObras.Web.Repositories
         public async Task<int> RegistrarEntradaAsync(Asistencia a)
         {
             using var conn = await _conexion.AbrirConexionAsync();
-            var sql = @"INSERT INTO dbo.Asistencias (TrabajadorId, Fecha, HoraEntrada, Estado, UsuarioResponsableId, Observaciones)
+            var sql = @"INSERT INTO dbo.Asistencias (TrabajadorId, Fecha, HoraEntrada, Estado, UsuarioResponsableId, Observaciones, FechaRegistro)
                         OUTPUT INSERTED.Id
-                        VALUES (@TrabajadorId, @Fecha, @HoraEntrada, @Estado, @UsuarioResponsableId, @Observaciones)";
+                        VALUES (@TrabajadorId, @Fecha, @HoraEntrada, @Estado, @UsuarioResponsableId, @Observaciones, @Ahora)";
             using var cmd = new SqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@TrabajadorId", a.TrabajadorId);
             cmd.Parameters.AddWithValue("@Fecha", a.Fecha.Date);
@@ -89,14 +90,15 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@Estado", a.Estado);
             cmd.Parameters.AddWithValue("@UsuarioResponsableId", a.UsuarioResponsableId);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)a.Observaciones ?? DBNull.Value);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             return Convert.ToInt32(await cmd.ExecuteScalarAsync());
         }
 
         public async Task<int> RegistrarPresentesFaltantesAsync(DateTime fecha, TimeSpan horaEntrada, int usuarioId)
         {
             using var conn = await _conexion.AbrirConexionAsync();
-            var sql = @"INSERT INTO dbo.Asistencias (TrabajadorId, Fecha, HoraEntrada, Estado, UsuarioResponsableId)
-                        SELECT t.Id, @Fecha, @HoraEntrada, 'Presente', @UsuarioId
+            var sql = @"INSERT INTO dbo.Asistencias (TrabajadorId, Fecha, HoraEntrada, Estado, UsuarioResponsableId, FechaRegistro)
+                        SELECT t.Id, @Fecha, @HoraEntrada, 'Presente', @UsuarioId, @Ahora
                         FROM dbo.Trabajadores t
                         WHERE t.Estado = 'Activo'
                           AND (t.FechaIngreso IS NULL OR t.FechaIngreso <= @Fecha)
@@ -105,6 +107,7 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@Fecha", fecha.Date);
             cmd.Parameters.AddWithValue("@HoraEntrada", horaEntrada);
             cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             return await cmd.ExecuteNonQueryAsync();
         }
 
@@ -114,7 +117,7 @@ namespace GestionIntegralObras.Web.Repositories
             var sql = @"UPDATE dbo.Asistencias
                         SET HoraSalida = @HoraSalida,
                             Observaciones = COALESCE(@Observaciones, Observaciones),
-                            FechaModificacion = SYSDATETIME(),
+                            FechaModificacion = @Ahora,
                             UsuarioModificacionId = @UsuarioId
                         WHERE Id = @Id";
             using var cmd = new SqlCommand(sql, conn);
@@ -122,6 +125,7 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@HoraSalida", horaSalida);
             cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
             cmd.Parameters.AddWithValue("@Observaciones", string.IsNullOrWhiteSpace(observaciones) ? DBNull.Value : observaciones);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             await cmd.ExecuteNonQueryAsync();
         }
 
@@ -130,7 +134,7 @@ namespace GestionIntegralObras.Web.Repositories
             using var conn = await _conexion.AbrirConexionAsync();
             var sql = @"UPDATE dbo.Asistencias
                         SET HoraEntrada = @HoraEntrada, HoraSalida = @HoraSalida, Estado = @Estado,
-                            Observaciones = @Observaciones, FechaModificacion = SYSDATETIME(),
+                            Observaciones = @Observaciones, FechaModificacion = @Ahora,
                             UsuarioModificacionId = @UsuarioModificacionId
                         WHERE Id = @Id";
             using var cmd = new SqlCommand(sql, conn);
@@ -140,6 +144,7 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@Estado", a.Estado);
             cmd.Parameters.AddWithValue("@Observaciones", (object?)a.Observaciones ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@UsuarioModificacionId", usuarioModificacionId);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             await cmd.ExecuteNonQueryAsync();
         }
 
@@ -154,8 +159,8 @@ namespace GestionIntegralObras.Web.Repositories
         public async Task RegistrarAuditoriaAsync(int usuarioId, string modulo, string accion, string entidad, int? entidadId, string detalle)
         {
             using var conn = await _conexion.AbrirConexionAsync();
-            var sql = @"INSERT INTO dbo.Auditoria (UsuarioId, Modulo, Accion, Entidad, EntidadId, Detalle)
-                        VALUES (@UsuarioId, @Modulo, @Accion, @Entidad, @EntidadId, @Detalle)";
+            var sql = @"INSERT INTO dbo.Auditoria (UsuarioId, Modulo, Accion, Entidad, EntidadId, Detalle, FechaHora)
+                        VALUES (@UsuarioId, @Modulo, @Accion, @Entidad, @EntidadId, @Detalle, @Ahora)";
             using var cmd = new SqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
             cmd.Parameters.AddWithValue("@Modulo", modulo);
@@ -163,6 +168,7 @@ namespace GestionIntegralObras.Web.Repositories
             cmd.Parameters.AddWithValue("@Entidad", entidad);
             cmd.Parameters.AddWithValue("@EntidadId", (object?)entidadId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Detalle", detalle);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             await cmd.ExecuteNonQueryAsync();
         }
 

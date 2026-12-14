@@ -52,10 +52,11 @@ namespace GestionIntegralObras.Web.Repositories
             using var conn = await _conexion.AbrirConexionAsync();
             using var tx = conn.BeginTransaction();
             o.CodigoObra = await Codigos.LeerSiguienteAsync(conn, tx, "dbo.Obras", "CodigoObra", Codigos.PrefijoObra(o.FechaInicio), 2);
-            var sql = @"INSERT INTO dbo.Obras (CodigoObra, Nombre, Descripcion, Direccion, FechaInicio, FechaFinalizacion, Responsable, Estado)
+            var sql = @"INSERT INTO dbo.Obras (CodigoObra, Nombre, Descripcion, Direccion, FechaInicio, FechaFinalizacion, Responsable, Estado, FechaCreacion)
                         OUTPUT INSERTED.Id
-                        VALUES (@CodigoObra, @Nombre, @Descripcion, @Direccion, @FechaInicio, @FechaFinalizacion, @Responsable, @Estado)";
+                        VALUES (@CodigoObra, @Nombre, @Descripcion, @Direccion, @FechaInicio, @FechaFinalizacion, @Responsable, @Estado, @Ahora)";
             using var cmd = new SqlCommand(sql, conn, tx);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             cmd.Parameters.AddWithValue("@CodigoObra", o.CodigoObra);
             cmd.Parameters.AddWithValue("@Nombre", o.Nombre);
             cmd.Parameters.AddWithValue("@Descripcion", (object?)o.Descripcion ?? DBNull.Value);

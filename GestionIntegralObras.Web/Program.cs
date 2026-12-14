@@ -9,6 +9,7 @@ using GestionIntegralObras.Web.Services.Interfaces;
 using GestionIntegralObras.Web.ViewModels.Api;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -62,6 +63,18 @@ builder.Services.AddScoped<IReportesService, ReportesService>();
 
 // Protección del ingreso (un solo contador para toda la aplicación)
 builder.Services.AddSingleton<ProtectorIngreso>();
+
+// Hora de la obra (appsettings.json, "Reloj:ZonaHoraria"; por defecto Argentina), sea cual sea la del servidor
+Reloj.Configurar(builder.Configuration);
+
+// Claves que cifran las sesiones de la web y los tokens del celular. Se guardan en una carpeta
+// del sitio para que un reinicio del hosting no deje a todos afuera. Nunca se suben al repo.
+var carpetaClaves = builder.Configuration["Sesiones:CarpetaClaves"];
+if (string.IsNullOrWhiteSpace(carpetaClaves)) carpetaClaves = "App_Data/ClavesSesion";
+if (!Path.IsPathRooted(carpetaClaves)) carpetaClaves = Path.Combine(builder.Environment.ContentRootPath, carpetaClaves);
+builder.Services.AddDataProtection()
+    .SetApplicationName("GestionIntegralObras")
+    .PersistKeysToFileSystem(new DirectoryInfo(carpetaClaves));
 
 // Turnos de viandas de esta obra (appsettings.json, "Viandas:Turnos"; por defecto solo Almuerzo)
 TurnosViandas.Configurar(builder.Configuration);

@@ -118,12 +118,13 @@ namespace GestionIntegralObras.Web.Repositories
                 // 3. Registrar movimiento histórico
                 var sqlIns = @"INSERT INTO dbo.MovimientosMateriales
                                (MaterialId, TipoMovimiento, Cantidad, UnidadMedidaId, StockAnterior, StockResultante,
-                                UsuarioResponsableId, TrabajadorId, ObraId, Proveedor, NumeroRemito, MotivoAjuste, Observaciones)
+                                UsuarioResponsableId, TrabajadorId, ObraId, Proveedor, NumeroRemito, MotivoAjuste, Observaciones, FechaHora)
                                OUTPUT INSERTED.Id
                                VALUES
                                (@MaterialId, @TipoMovimiento, @Cantidad, @UnidadMedidaId, @StockAnterior, @StockResultante,
-                                @UsuarioResponsableId, @TrabajadorId, @ObraId, @Proveedor, @NumeroRemito, @MotivoAjuste, @Observaciones)";
+                                @UsuarioResponsableId, @TrabajadorId, @ObraId, @Proveedor, @NumeroRemito, @MotivoAjuste, @Observaciones, @Ahora)";
                 using var cmdIns = new SqlCommand(sqlIns, conn, tx);
+                cmdIns.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
                 cmdIns.Parameters.AddWithValue("@MaterialId", mv.MaterialId);
                 cmdIns.Parameters.AddWithValue("@TipoMovimiento", mv.TipoMovimiento);
                 cmdIns.Parameters.AddWithValue("@Cantidad", mv.Cantidad);

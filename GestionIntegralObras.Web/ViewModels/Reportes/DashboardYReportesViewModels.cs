@@ -1,6 +1,7 @@
 using GestionIntegralObras.Web.Models.Herramientas;
 using GestionIntegralObras.Web.Models.Materiales;
 using GestionIntegralObras.Web.Models.Viandas;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.ViewModels.Reportes
 {
@@ -39,8 +40,8 @@ namespace GestionIntegralObras.Web.ViewModels.Reportes
         };
 
         public string TipoReporte { get; set; } = "Asistencias";
-        public DateTime FechaDesde { get; set; } = DateTime.Today.AddDays(-30);
-        public DateTime FechaHasta { get; set; } = DateTime.Today;
+        public DateTime FechaDesde { get; set; } = Reloj.Hoy.AddDays(-30);
+        public DateTime FechaHasta { get; set; } = Reloj.Hoy;
         public int? TrabajadorId { get; set; }
         public int? MaterialId { get; set; }
         public int? HerramientaId { get; set; }

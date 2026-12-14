@@ -46,7 +46,7 @@ namespace GestionIntegralObras.Web.Services
         public async Task<DashboardViewModel> ObtenerDashboardAsync()
         {
             // Los totales salen de una sola consulta; las listas solo traen lo que se muestra
-            var dashboard = await _dashboardRepo.ObtenerTotalesAsync(DateTime.Today);
+            var dashboard = await _dashboardRepo.ObtenerTotalesAsync(Reloj.Hoy);
             var stockBajo = await _materialesRepo.ObtenerTodosAsync(disponibilidad: "StockBajo");
             var pendientes = await _herramientasRepo.ObtenerEntregasAsync(estado: "ConPendiente");
             dashboard.AlertasStockBajo = stockBajo.Take(10).ToList();
@@ -136,7 +136,7 @@ namespace GestionIntegralObras.Web.Services
         private async Task CargarResumenMensualAsync(ReporteFiltroViewModel filtro)
         {
             if (!DateTime.TryParseExact(filtro.Mes, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var inicio))
-                inicio = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+                inicio = new DateTime(Reloj.Hoy.Year, Reloj.Hoy.Month, 1);
 
             filtro.Mes = inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture);
             filtro.FechaDesde = inicio;
@@ -235,7 +235,7 @@ namespace GestionIntegralObras.Web.Services
                 subtitulo += $" | Turno: {reporte.Turno}";
             if (reporte.TipoReporte == "ViandasMensual")
                 subtitulo = $"Mes: {ReporteFiltroViewModel.NombreMes(reporte.FechaDesde)}";
-            subtitulo += $" | {reporte.CantidadRegistros} registro(s) | Generado: {DateTime.Now:dd/MM/yyyy HH:mm}";
+            subtitulo += $" | {reporte.CantidadRegistros} registro(s) | Generado: {Reloj.Ahora:dd/MM/yyyy HH:mm}";
 
             var doc = Document.Create(container =>
             {

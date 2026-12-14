@@ -2,6 +2,7 @@ using GestionIntegralObras.Web.Data;
 using GestionIntegralObras.Web.Models.Usuarios;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Repositories
 {
@@ -75,10 +76,11 @@ namespace GestionIntegralObras.Web.Repositories
         public async Task<int> CrearAsync(Usuario u)
         {
             using var conn = await _conexion.AbrirConexionAsync();
-            var sql = @"INSERT INTO dbo.Usuarios (NombreCompleto, NombreUsuario, Email, PasswordHash, RolId, Activo)
+            var sql = @"INSERT INTO dbo.Usuarios (NombreCompleto, NombreUsuario, Email, PasswordHash, RolId, Activo, FechaCreacion)
                         OUTPUT INSERTED.Id
-                        VALUES (@NombreCompleto, @NombreUsuario, @Email, @PasswordHash, @RolId, 1)";
+                        VALUES (@NombreCompleto, @NombreUsuario, @Email, @PasswordHash, @RolId, 1, @Ahora)";
             using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             cmd.Parameters.AddWithValue("@NombreCompleto", u.NombreCompleto);
             cmd.Parameters.AddWithValue("@NombreUsuario", u.NombreUsuario);
             cmd.Parameters.AddWithValue("@Email", u.Email);
@@ -110,7 +112,8 @@ namespace GestionIntegralObras.Web.Repositories
         public async Task ActualizarUltimoAccesoAsync(int id)
         {
             using var conn = await _conexion.AbrirConexionAsync();
-            using var cmd = new SqlCommand("UPDATE dbo.Usuarios SET UltimoAcceso = SYSDATETIME() WHERE Id = @Id", conn);
+            using var cmd = new SqlCommand("UPDATE dbo.Usuarios SET UltimoAcceso = @Ahora WHERE Id = @Id", conn);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             cmd.Parameters.AddWithValue("@Id", id);
             await cmd.ExecuteNonQueryAsync();
         }

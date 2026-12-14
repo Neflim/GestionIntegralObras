@@ -437,6 +437,8 @@ class ModulosContraLaWebTest {
 
         // La web lo recibe, pero la respuesta se pierde (se cortó la señal en ese momento)
         val envio = t.cola.todos().single()
+        val cargada = "$diaDePrueba 08:00"
+        assertEquals("Lleva la hora en que se cargó", cargada, envio.cuerpoJson().getString("fechaHora"))
         t.sinSenal = false
         t.api.conSesion(envio.metodo, envio.ruta, envio.cuerpoJson(), envio.id)
         // El celular lo sigue teniendo pendiente y lo reenvía con el mismo código
@@ -444,6 +446,7 @@ class ModulosContraLaWebTest {
         assertTrue(t.cola.todos().isEmpty())
         m.cambiarVista(true)
         assertEquals("La entrega quedó cargada una sola vez", 1, m.lista!!.entregas.count { it.observaciones == marca })
+        assertEquals("Quedó con la hora del celular, no la del envío", cargada, m.lista!!.entregas.first { it.observaciones == marca }.fechaHora)
         m.empezarEntrega {}
         assertEquals("El stock bajó una sola vez", h.disponible - 1, m.opciones!!.herramientas.firstOrNull { it.id == h.id }?.disponible ?: 0)
     }

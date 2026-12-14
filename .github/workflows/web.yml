@@ -25,7 +25,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
 
       - name: Compilar
         run: dotnet build GestionIntegralObras.sln -c Release
@@ -60,7 +60,7 @@ jobs:
         run: |
           export ASPNETCORE_ENVIRONMENT=Production
           export ConnectionStrings__DefaultConnection="Server=localhost,1433;Database=GestionIntegralObrasDB_Demo;User Id=sa;Password=$SA_CLAVE;TrustServerCertificate=True;MultipleActiveResultSets=True;"
-          nohup dotnet bin/Release/net8.0/GestionIntegralObras.Web.dll --urls http://127.0.0.1:5280 > "$RUNNER_TEMP/web.log" 2>&1 &
+          nohup dotnet bin/Release/net10.0/GestionIntegralObras.Web.dll --urls http://127.0.0.1:5280 > "$RUNNER_TEMP/web.log" 2>&1 &
           # Lista cuando la API responde 401 (pide ingresar)
           for i in $(seq 1 30); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5280/api/sesion/yo)" = "401" ]; then

@@ -1,7 +1,7 @@
 @{
     ViewData["Title"] = "Copias de seguridad";
     var ultima = ViewBag.UltimaCopia as DateTime?;
-    var atrasada = ultima == null || ultima.Value < DateTime.Now.AddDays(-7);
+    var atrasada = ultima == null || ultima.Value < Reloj.Ahora.AddDays(-7);
 }
 
 <div class="card card-modern p-4" style="max-width: 720px;">

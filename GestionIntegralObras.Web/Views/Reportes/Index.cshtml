@@ -6,7 +6,7 @@
     var estadoElegido = Model.EstadoTrabajador ?? "Activo";
 
     // Lista de meses para el resumen mensual (los últimos dos años)
-    var mesActual = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    var mesActual = new DateTime(Reloj.Hoy.Year, Reloj.Hoy.Month, 1);
     var meses = Enumerable.Range(0, 24).Select(i => mesActual.AddMonths(-i)).ToList();
     var mesElegido = Model.Mes ?? mesActual.ToString("yyyy-MM");
     if (DateTime.TryParse(mesElegido + "-01", out var fechaElegida) && !meses.Contains(fechaElegida))

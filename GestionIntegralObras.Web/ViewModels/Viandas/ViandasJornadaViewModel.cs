@@ -8,7 +8,7 @@ namespace GestionIntegralObras.Web.ViewModels.Viandas
         /// <summary>Los turnos activos en esta obra (appsettings.json, "Viandas:Turnos"). Por defecto, solo Almuerzo.</summary>
         public static string[] Turnos => TurnosViandas.Activos;
 
-        public DateTime Fecha { get; set; } = DateTime.Today;
+        public DateTime Fecha { get; set; } = Reloj.Hoy;
         public string Turno { get; set; } = "Almuerzo";
         /// <summary>Es null cuando todavía no se inició el control de ese día y turno.</summary>
         public ViandaJornada? Jornada { get; set; }

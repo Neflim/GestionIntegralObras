@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using GestionIntegralObras.Web.ViewModels.Personal;
 using UglyToad.PdfPig;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Services.Importacion
 {
@@ -371,7 +372,7 @@ namespace GestionIntegralObras.Web.Services.Importacion
         {
             var anio = int.Parse(texto, Inv);
             if (texto.Length > 2) return anio;
-            return anio <= DateTime.Today.Year % 100 ? 2000 + anio : 1900 + anio;
+            return anio <= Reloj.Hoy.Year % 100 ? 2000 + anio : 1900 + anio;
         }
 
         private static string Iso(DateTime fecha) => fecha.ToString("yyyy-MM-dd", Inv);

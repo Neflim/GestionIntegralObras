@@ -1,6 +1,7 @@
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using GestionIntegralObras.Web.Services.Interfaces;
 using GestionIntegralObras.Web.ViewModels.Viandas;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Services
 {
@@ -25,7 +26,7 @@ namespace GestionIntegralObras.Web.Services
             if (vm.Jornada == null) return vm;
 
             // Solo se agregan trabajadores nuevos a días abiertos de hoy en adelante
-            if (puedeEditar && !vm.Jornada.Cerrada && fecha.Date >= DateTime.Today)
+            if (puedeEditar && !vm.Jornada.Cerrada && fecha.Date >= Reloj.Hoy)
                 await _repo.AgregarTrabajadoresFaltantesAsync(vm.Jornada.Id, usuarioId);
 
             vm.Entregas = await _repo.ObtenerEntregasJornadaAsync(vm.Jornada.Id);

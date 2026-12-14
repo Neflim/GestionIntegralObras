@@ -202,6 +202,16 @@ if DIA_VIANDAS:
     esperar("recibidas negativas: 400", c == 400, f"{c} {js}")
 
     esperar("marcar una entrega", pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Entregada"}, viandas)[0] == 200)
+    # Sin hora del celular queda la hora de Argentina, aunque el servidor esté en otra zona
+    # (en GitHub Actions la web y SQL Server corren en UTC)
+    c, js = pedir("GET", f"/api/viandas?fecha={DIA_VIANDAS.isoformat()}&turno={turno}", token=viandas)
+    hora = next(e for e in js["entregas"] if e["id"] == entrega)["hora"] or "--:--"
+    ahora = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3)))
+    try:
+        diferencia = abs((int(hora[:2]) * 60 + int(hora[3:5])) - (ahora.hour * 60 + ahora.minute)) % 1440
+    except ValueError:
+        diferencia = 9999
+    esperar("la hora de entrega es la de Argentina", min(diferencia, 1440 - diferencia) <= 2, f"guardó {hora}, en Argentina son las {ahora:%H:%M}")
     # Marcada sin señal y enviada más tarde: queda la hora en que se marcó en el celular
     pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Pendiente"}, viandas)
     c, js = pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Entregada", "hora": "12:10"}, viandas)
@@ -295,6 +305,26 @@ esperar("devolver la herramienta", pedir("POST", f"/api/panol/entregas/{nueva}/d
 
 c, js = pedir("GET", f"/api/panol/entregas/{nueva}", token=panol)
 esperar("la entrega quedó sin pendiente", c == 200 and js["pendiente"] == 0 and js["estado"] == "DevueltaTotal", f"{c} {js}")
+
+# Cargada sin señal y enviada más tarde: queda la fecha y hora en que se cargó en el celular
+hace_un_rato = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))) - datetime.timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
+c, js = pedir("POST", "/api/panol/entregas", {"herramientaId": herramienta["id"], "trabajadorId": trabajador, "cantidad": 1,
+                                             "estadoInicial": "Buen estado", "fechaHora": hace_un_rato}, panol)
+esperar("entregar con la hora del celular", c == 200 and js["id"], f"{c} {js}")
+atrasada = js["id"]
+c, js = pedir("GET", f"/api/panol/entregas/{atrasada}", token=panol)
+esperar("la entrega queda con la hora del celular", c == 200 and js["fechaHora"] == hace_un_rato, f"{c} {js}")
+c, js = pedir("POST", f"/api/panol/entregas/{atrasada}/devolucion", {"cantidad": 1, "estado": "BuenEstado", "fechaHora": "ayer a la tarde"}, panol)
+esperar("fecha y hora mal escritas: 400", c == 400, f"{c} {js}")
+esperar("devolver con la hora del celular", pedir("POST", f"/api/panol/entregas/{atrasada}/devolucion",
+                                                    {"cantidad": 1, "estado": "BuenEstado", "fechaHora": hace_un_rato}, panol)[0] == 200)
+c, js = pedir("POST", "/api/panol/entregas", {"herramientaId": herramienta["id"], "trabajadorId": trabajador, "cantidad": 1,
+                                             "estadoInicial": "Buen estado", "fechaHora": "2099-01-01 10:00"}, panol)
+futura = js["id"] if c == 200 else None
+c2, js2 = pedir("GET", f"/api/panol/entregas/{futura}", token=panol)
+esperar("una hora del futuro queda como ahora", c == 200 and c2 == 200 and js2["fechaHora"] < "2099", f"{c} {js2}")
+if futura:
+    pedir("POST", f"/api/panol/entregas/{futura}/devolucion", {"cantidad": 1, "estado": "BuenEstado"}, panol)
 
 c, js = pedir("GET", "/api/panol/entregas/999999", token=panol)
 esperar("entrega inexistente: 404", c == 404, f"{c} {js}")

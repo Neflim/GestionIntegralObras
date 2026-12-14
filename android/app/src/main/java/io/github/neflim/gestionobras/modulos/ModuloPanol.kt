@@ -129,6 +129,7 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
         val cuantas = cantidad
         val pedido = JSONObject().put("cantidad", cuantas).put("estado", estadoDevolucion)
             .put("observaciones", nota.trim().takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+            .put("fechaHora", momento())
         val texto = "Devolución: $cuantas × ${entrega.herramientaNombre} (${Etiquetas.devolucion(estadoDevolucion).lowercase()}) · ${entrega.trabajador.nombre}"
         t.cambiar(Cambio("POST", "/api/panol/entregas/${entrega.id}/devolucion", pedido, texto, VISTA)) {
             paraDevolver = null
@@ -193,6 +194,7 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
             .put("cantidad", cuantas)
             .put("estadoInicial", estadoInicial.trim().take(40))
             .put("observaciones", nota.trim().takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+            .put("fechaHora", momento())
         // Para mostrarla en la lista mientras no se envía
         val extra = JSONObject()
             .put("herramientaCodigo", h.codigo)
@@ -205,4 +207,7 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
             t.avisar("Entregado: $cuantas × ${h.nombre} a ${quien.nombre}.")
         }
     }
+
+    /** Cuándo se cargó, para que quede esa hora aunque se envíe más tarde por falta de señal. */
+    private fun momento() = "${t.hoy()} ${t.ahora().enTexto()}"
 }

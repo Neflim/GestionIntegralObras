@@ -2,6 +2,7 @@ using GestionIntegralObras.Web.Models.Obras;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using GestionIntegralObras.Web.Services.Interfaces;
 using GestionIntegralObras.Web.ViewModels.Obras;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Services
 {
@@ -80,7 +81,7 @@ namespace GestionIntegralObras.Web.Services
 
             // Una obra en curso o pausada no tiene fecha de fin; al finalizarla sin fecha se toma la de hoy
             if (obra.Estado is "Activa" or "Pausada") obra.FechaFinalizacion = null;
-            else if (obra.Estado == "Finalizada") obra.FechaFinalizacion ??= DateTime.Today;
+            else if (obra.Estado == "Finalizada") obra.FechaFinalizacion ??= Reloj.Hoy;
             Validar(obra);
 
             await _obrasRepo.ActualizarAsync(obra);

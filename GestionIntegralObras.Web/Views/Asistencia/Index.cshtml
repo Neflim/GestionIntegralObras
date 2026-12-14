@@ -4,7 +4,7 @@
     var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Encargado de personal");
     var desde = Model.FechaDesde.ToString("yyyy-MM-dd");
     var hasta = Model.FechaHasta.ToString("yyyy-MM-dd");
-    var ahora = DateTime.Now.ToString("HH:mm");
+    var ahora = Reloj.Ahora.ToString("HH:mm");
 }
 
 <div class="card card-modern p-3 mb-3">
@@ -110,7 +110,7 @@
                                     <input type="hidden" name="asistenciaId" value="@a.Id" />
                                     <input type="hidden" name="fechaDesde" value="@desde" />
                                     <input type="hidden" name="fechaHasta" value="@hasta" />
-                                    <input name="horaSalida" type="time" value="@(a.Fecha.Date == DateTime.Today ? ahora : "17:00")" class="form-control form-control-sm w-auto" />
+                                    <input name="horaSalida" type="time" value="@(a.Fecha.Date == Reloj.Hoy ? ahora : "17:00")" class="form-control form-control-sm w-auto" />
                                     <button class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-box-arrow-right"></i> Marcar salida</button>
                                 </form>
                             }

@@ -1,12 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using GestionIntegralObras.Web.Models.Personal;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.ViewModels.Asistencia
 {
     public class AsistenciaListadoViewModel
     {
-        public DateTime FechaDesde { get; set; } = DateTime.Today;
-        public DateTime FechaHasta { get; set; } = DateTime.Today;
+        public DateTime FechaDesde { get; set; } = Reloj.Hoy;
+        public DateTime FechaHasta { get; set; } = Reloj.Hoy;
         public int? TrabajadorId { get; set; }
         public string? Sector { get; set; }
         public List<Models.Asistencia.Asistencia> Registros { get; set; } = new();
@@ -45,7 +46,7 @@ namespace GestionIntegralObras.Web.ViewModels.Asistencia
     public class RegistrarAsistenciaViewModel
     {
         public int TrabajadorId { get; set; }
-        public DateTime Fecha { get; set; } = DateTime.Today;
+        public DateTime Fecha { get; set; } = Reloj.Hoy;
         public TimeSpan? Hora { get; set; }
         public string? Observaciones { get; set; }
     }

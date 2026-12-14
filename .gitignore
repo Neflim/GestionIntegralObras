@@ -8,6 +8,8 @@ publish/
 
 # Configuración local y datos que no deben subirse
 appsettings.*.local.json
+# Cadena de conexión del hosting: solo en la PC que publica, nunca en el repo
+GestionIntegralObras.Web/appsettings.Production.json
 *.bak
 *.mdf
 *.ldf
@@ -17,6 +19,9 @@ appsettings.*.local.json
 
 # Bootstrap y sus íconos: los baja LibMan al compilar (ver libman.json)
 GestionIntegralObras.Web/wwwroot/lib/
+
+# Claves de las sesiones (cada instalación tiene las suyas)
+GestionIntegralObras.Web/App_Data/
 
 # App Android
 android/.gradle/

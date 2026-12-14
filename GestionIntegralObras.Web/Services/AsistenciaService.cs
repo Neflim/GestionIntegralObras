@@ -1,6 +1,7 @@
 using GestionIntegralObras.Web.Models.Asistencia;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using GestionIntegralObras.Web.Services.Interfaces;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Services
 {
@@ -34,7 +35,7 @@ namespace GestionIntegralObras.Web.Services
             {
                 TrabajadorId = trabajadorId,
                 Fecha = fecha.Date,
-                HoraEntrada = trabajo ? horaEntrada ?? DateTime.Now.TimeOfDay : null,
+                HoraEntrada = trabajo ? horaEntrada ?? Reloj.HoraActual : null,
                 Estado = estado,
                 UsuarioResponsableId = usuarioId,
                 Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim()
@@ -55,7 +56,7 @@ namespace GestionIntegralObras.Web.Services
 
         private static void ValidarFecha(DateTime fecha)
         {
-            if (fecha.Date > DateTime.Today)
+            if (fecha.Date > Reloj.Hoy)
                 throw new InvalidOperationException("No se puede cargar asistencia en una fecha futura.");
         }
 

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Controllers.Api
 {
@@ -25,7 +26,7 @@ namespace GestionIntegralObras.Web.Controllers.Api
         [HttpGet]
         public Task<IActionResult> Dia(string? fecha, string? turno) => EjecutarAsync(async () =>
         {
-            var dia = string.IsNullOrWhiteSpace(fecha) ? DateTime.Today : LeerFecha(fecha);
+            var dia = string.IsNullOrWhiteSpace(fecha) ? Reloj.Hoy : LeerFecha(fecha);
             var puedeEditar = RolesApi.Tiene(User, RolesApi.EditarViandas);
             var vm = await _service.ObtenerJornadaAsync(dia, turno ?? "Almuerzo", UsuarioId, puedeEditar);
             return Ok(Convertir(vm, puedeEditar));

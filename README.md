@@ -1,10 +1,10 @@
 # Sistema Web Integral de Gestión de Personal, Pañol, Materiales y Viandas
 
-Aplicación web administrativa desarrollada en **C#**, **ASP.NET Core MVC (.NET 8)**, **ADO.NET puro** (`Microsoft.Data.SqlClient`) y **Microsoft SQL Server**, diseñada para empresas de plomería, construcción, mantenimiento e infraestructura para obras públicas.
+Aplicación web administrativa desarrollada en **C#**, **ASP.NET Core MVC (.NET 10)**, **ADO.NET puro** (`Microsoft.Data.SqlClient`) y **Microsoft SQL Server**, diseñada para empresas de plomería, construcción, mantenimiento e infraestructura para obras públicas.
 
 ## Arquitectura del Proyecto
 
-El proyecto implementa una arquitectura **MVC con separación estricta por capas** e Inyección de Dependencias nativa de .NET 8 (sin Entity Framework ni ORM):
+El proyecto implementa una arquitectura **MVC con separación estricta por capas** e Inyección de Dependencias nativa de .NET (sin Entity Framework ni ORM):
 
 - **Controllers/**: Reciben las solicitudes HTTP, validan los `ViewModels` y delegan la lógica a los servicios. No contienen SQL ni reglas de negocio.
 - **Models/**: Entidades de dominio organizadas por módulo (`Personal`, `Asistencia`, `Herramientas`, `Materiales`, `Categorias`, `UnidadesMedida`, `Movimientos`, `Obras`, `Viandas`, `Usuarios`).
@@ -19,14 +19,14 @@ Desarrollado con el apoyo de **Claude** (Anthropic) como asistente de programaci
 
 ## Requisitos Previos
 
-- **Visual Studio 2022** (v17.8 o superior) con carga de trabajo *Desarrollo de ASP.NET y web*.
-- **.NET 8 SDK**.
+- **Visual Studio 2026** (o posterior) con carga de trabajo *Desarrollo de ASP.NET y web*. Visual Studio 2022 no tiene soporte para .NET 10; la edición Community es gratis y se instala al lado de la 2022.
+- **.NET 10 SDK** (viene con Visual Studio 2026).
 - **Microsoft SQL Server** (Express, Developer o Standard) y SQL Server Management Studio (SSMS).
 - **Internet en la primera compilación**: se descargan los paquetes NuGet y Bootstrap (ver *Uso sin internet*).
 
 ## Instalación y Puesta en Marcha
 
-1. **Clonar el repositorio** y abrir `GestionIntegralObras.sln` en Visual Studio 2022.
+1. **Clonar el repositorio** y abrir `GestionIntegralObras.sln` en Visual Studio 2026.
 2. **Crear la base de datos**: en SSMS, ejecutar completo `GestionIntegralObras.Web/Database/BaseDeDatosDemo.sql`. Crea la base `GestionIntegralObrasDB_Demo` con las tablas y datos de prueba (12 trabajadores, obras, herramientas, materiales, asistencias y viandas). Todos los datos son inventados.
 3. **Revisar la cadena de conexión** en `appsettings.json` y `appsettings.Development.json`. Viene configurada para `localhost\SQLEXPRESS`; cambiarla si el servidor tiene otro nombre.
 4. **Ejecutar**: en Visual Studio, `F5` (o `dotnet run` desde `GestionIntegralObras.Web/`).
@@ -179,16 +179,55 @@ En **Reportes** se elige el reporte y los filtros, y después **Ver en pantalla*
 ## Publicación en Producción (IIS / Windows Server)
 
 1. En Visual Studio, clic derecho sobre `GestionIntegralObras.Web` > **Publicar**.
-2. Seleccionar destino **Carpeta** o **IIS**, configuración **Release**, marco **net8.0**.
-3. Asegurarse de tener instalado el **ASP.NET Core 8.0 Hosting Bundle** en el servidor IIS y configurar la cadena de conexión de producción en `appsettings.json` o variables de entorno.
+2. Seleccionar destino **Carpeta** o **IIS**, configuración **Release**, marco **net10.0**.
+3. Asegurarse de tener instalado el **ASP.NET Core 10.0 Hosting Bundle** en el servidor IIS y configurar la cadena de conexión de producción en `appsettings.json` o variables de entorno.
 
 ### Antes de publicar en internet
 
 - **Cambiar la contraseña de todos los usuarios, o desactivar los que no se usen, antes de que la dirección sea accesible.** `Admin123!` es conocida: el primero que entre con ella puede quedarse con la cuenta.
 - Compilar una vez en la PC y comprobar que exista `wwwroot/lib` antes de publicar.
 - Usar **HTTPS** (certificado del hosting).
-- Configurar la cadena de conexión del servidor con la variable de entorno `ConnectionStrings__DefaultConnection`, sin guardar contraseñas en el repositorio.
-- Revisar la zona horaria del servidor: la fecha de "hoy" y las horas salen de su reloj.
-- Las sesiones de la web y los tokens del celular se cifran con las claves de *Data Protection* de ASP.NET Core. El hosting tiene que guardarlas en un lugar permanente; si no, cada reinicio del sitio cierra todas las sesiones y hay que volver a ingresar en el celular.
-- .NET 8 dejó de tener soporte el 10/11/2026: conviene pasar a .NET 10 antes de publicar.
+- Configurar la cadena de conexión del servidor en `appsettings.Production.json` (está en `.gitignore`: queda solo en la PC que publica) o con la variable de entorno `ConnectionStrings__DefaultConnection`, sin guardar contraseñas en el repositorio.
+- Ejecutar `Database/RevisarAntesDePublicar.sql` sobre la base: muestra los usuarios activos que siguen con `Admin123!` (tiene que salir vacío).
+- La fecha de "hoy" y las horas (asistencia, viandas, pañol, auditoría) salen de la hora de Argentina, no de la del servidor ni de la de SQL Server: un hosting en otro país o Azure SQL (siempre en UTC) no las corre. Para otra zona, cambiar `Reloj:ZonaHoraria` en `appsettings.json` (nombre IANA, por ejemplo `America/Argentina/Cordoba`). Si el nombre no existe, la web no arranca y lo dice.
+- Las sesiones de la web y los tokens del celular se cifran con claves que la web guarda en `App_Data/ClavesSesion`, dentro del sitio, para que un reinicio del hosting no cierre todas las sesiones. Esa carpeta no se sube al repo y **no hay que borrarla al publicar**: en Visual Studio, en el perfil de publicación, dejar sin marcar *Quitar archivos adicionales en el destino* (o marcar *Excluir archivos de la carpeta App_Data*). Si se borra, todos vuelven a ingresar una vez. Para guardarlas en otra carpeta: `Sesiones:CarpetaClaves`.
 - No usar la base de demostración como base real.
+
+### Publicar en MonsterASP.NET (plan gratis, para pruebas y presentaciones)
+
+El plan gratis tiene 1 sitio, 1 base SQL Server de 1 GB y 256 MB de RAM, servidores solo en Europa, sin copias automáticas y sin garantías. HTTPS se pide por ticket de soporte, después de la primera publicación.
+
+**1. Preparar la base en la PC**
+1. En SSMS, sobre la base local que se va a subir, ejecutar `Database/RevisarAntesDePublicar.sql`. Cambiar la contraseña o desactivar los usuarios que aparezcan, hasta que la primera lista salga vacía.
+2. Abrir la web local como administrador, ir a **Copias** y descargar la copia (zip con `restaurar.sql`, `datos.xlsx` y `LEEME.txt`).
+
+**2. Crear el sitio y la base en el panel**
+1. Crear el sitio (dirección `*.runasp.net`) y la base MSSQL.
+2. En la base: **Users > Remote access**, activar el acceso remoto para entrar con SSMS (servidor `dbXXXX.public.databaseasp.net`, autenticación SQL Server). Varios intentos fallidos bloquean la IP 24 horas.
+3. En **Users > Connection string** copiar la cadena **Local access** (la que usa el sitio desde el mismo hosting).
+
+**3. Cargar los datos**
+1. En SSMS, conectado al hosting, elegir la base del hosting en la lista de bases (no `master`), abrir `restaurar.sql` y ejecutarlo completo. Tiene que terminar con *Restauración terminada correctamente*. Si algo falla, no guarda nada.
+2. Ejecutar `RevisarAntesDePublicar.sql` también ahí y comparar las cantidades con las de la PC.
+
+**4. Publicar desde Visual Studio**
+1. Crear `GestionIntegralObras.Web/appsettings.Production.json` con la cadena del paso 2.3:
+   ```json
+   {
+     "ConnectionStrings": {
+       "DefaultConnection": "pegar acá la cadena Local access del panel"
+     }
+   }
+   ```
+2. Compilar una vez en la PC (para que exista `wwwroot/lib`).
+3. En el panel: **Deploy > Visual Studio access**, activar **WebDeploy** y descargar el perfil (`.publishSettings`).
+4. En Visual Studio: clic derecho en el proyecto > **Publicar** > **Importar perfil** > elegir el archivo > **Publicar**. Web Deploy usa el puerto TCP 8172.
+5. No marcar *Quitar archivos adicionales en el destino* (borraría `App_Data/ClavesSesion`).
+
+**5. Comprobar**
+1. Entrar a la dirección del sitio con un usuario, recorrer Viandas, Asistencia y Pañol.
+2. En el administrador de archivos del panel, ver que exista `App_Data/ClavesSesion` con un archivo `.xml`.
+3. En la app del celular (APK de prueba), **Ajustes > Cambiar servidor**: `http://<sitio>.runasp.net`.
+4. Pedir HTTPS por ticket. Cuando esté activo, la web redirige todo a https: cambiar la dirección de la app a `https://<sitio>.runasp.net`.
+
+Si después de publicar aparece un error 500.30, la web no pudo arrancar (ver la guía de MonsterASP sobre ese error). Los motivos más comunes son un error de escritura en `appsettings.Production.json` o una cadena de conexión equivocada.

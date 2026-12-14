@@ -34,7 +34,7 @@ namespace GestionIntegralObras.Web.Controllers
             {
                 var zip = await _copias.CrearAsync();
                 await _auditoria.RegistrarAuditoriaAsync(ObtenerUsuarioActualId(), "Copias", "Descarga", "BaseDeDatos", null, "Descarga de copia de seguridad");
-                return File(zip, "application/zip", $"Copia_GestionObras_{DateTime.Now:yyyyMMdd_HHmm}.zip");
+                return File(zip, "application/zip", $"Copia_GestionObras_{Reloj.Ahora:yyyyMMdd_HHmm}.zip");
             }
             catch (Exception ex)
             {

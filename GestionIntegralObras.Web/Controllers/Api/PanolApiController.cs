@@ -5,6 +5,7 @@ using GestionIntegralObras.Web.ViewModels.Api;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Controllers.Api
 {
@@ -79,6 +80,7 @@ namespace GestionIntegralObras.Web.Controllers.Api
                 Cantidad = pedido.Cantidad,
                 EstadoInicial = pedido.EstadoInicial.Trim(),
                 Observaciones = string.IsNullOrWhiteSpace(pedido.Observaciones) ? null : pedido.Observaciones.Trim(),
+                FechaHoraEntrega = LeerMomento(pedido.FechaHora),
                 UsuarioResponsableId = UsuarioId
             });
             return Ok(new MensajeDto("Entrega registrada y stock actualizado.", Id: id));
@@ -95,6 +97,7 @@ namespace GestionIntegralObras.Web.Controllers.Api
                 CantidadDevuelta = pedido.Cantidad,
                 EstadoDevolucion = pedido.Estado,
                 Observaciones = string.IsNullOrWhiteSpace(pedido.Observaciones) ? null : pedido.Observaciones.Trim(),
+                FechaHoraDevolucion = LeerMomento(pedido.FechaHora),
                 UsuarioResponsableId = UsuarioId
             });
             return Ok(new MensajeDto("Devolución registrada e inventario actualizado."));

@@ -5,6 +5,7 @@ using System.Text;
 using ClosedXML.Excel;
 using GestionIntegralObras.Web.Data;
 using Microsoft.Data.SqlClient;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Services
 {
@@ -22,6 +23,10 @@ namespace GestionIntegralObras.Web.Services
             "CategoriasMateriales", "UnidadesMedida", "Proveedores", "Materiales", "MovimientosMateriales",
             "Asistencias", "ViandasJornada", "EntregasViandas", "Auditoria"
         };
+
+        // Tablas que se crean vacías al restaurar y no hace falta copiar: OperacionesApp solo
+        // recuerda por 30 días los envíos del celular para no cargarlos dos veces
+        private static readonly string[] TablasTemporales = { "OperacionesApp" };
 
         private const int FilasPorLote = 500;
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -115,14 +120,15 @@ namespace GestionIntegralObras.Web.Services
             }
 
             tx.Commit();
-            var sinCopiar = existentes.Where(t => !Tablas.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
+            var sinCopiar = existentes.Where(t => !Tablas.Contains(t, StringComparer.OrdinalIgnoreCase)
+                                               && !TablasTemporales.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
             return (tablas, sinCopiar);
         }
 
         private static string CrearScript(List<TablaCopiada> tablas)
         {
             var sql = new StringBuilder();
-            sql.AppendLine($"-- Copia de seguridad de Gestión Integral de Obras - {DateTime.Now.ToString("dd/MM/yyyy HH:mm", Inv)}");
+            sql.AppendLine($"-- Copia de seguridad de Gestión Integral de Obras - {Reloj.Ahora.ToString("dd/MM/yyyy HH:mm", Inv)}");
             sql.AppendLine("-- Ejecutar COMPLETO sobre una base de datos NUEVA y VACÍA (elegida en la lista de bases de SSMS).");
             sql.AppendLine("SET XACT_ABORT ON;");
             sql.AppendLine("SET NOCOUNT ON;");
@@ -271,7 +277,7 @@ namespace GestionIntegralObras.Web.Services
         private static string CrearInstrucciones(List<TablaCopiada> tablas, List<string> sinCopiar)
         {
             var texto = new StringBuilder();
-            texto.AppendLine($"Copia de seguridad del {DateTime.Now.ToString("dd/MM/yyyy HH:mm", Inv)}");
+            texto.AppendLine($"Copia de seguridad del {Reloj.Ahora.ToString("dd/MM/yyyy HH:mm", Inv)}");
             texto.AppendLine();
             texto.AppendLine("ATENCIÓN: contiene datos personales y las contraseñas cifradas. Guardala en un lugar seguro y no la subas a GitHub.");
             texto.AppendLine();

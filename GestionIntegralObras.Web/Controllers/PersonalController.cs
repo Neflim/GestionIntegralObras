@@ -52,7 +52,7 @@ namespace GestionIntegralObras.Web.Controllers
                 .Select(t => t.Legajo.StartsWith("LEG-") && int.TryParse(t.Legajo.Substring(4), out var n) ? n : 0)
                 .DefaultIfEmpty(0)
                 .Max();
-            return View(new TrabajadorFormViewModel { Legajo = $"LEG-{ultimo + 1:000}", FechaIngreso = DateTime.Today });
+            return View(new TrabajadorFormViewModel { Legajo = $"LEG-{ultimo + 1:000}", FechaIngreso = Reloj.Hoy });
         }
 
         [HttpPost]

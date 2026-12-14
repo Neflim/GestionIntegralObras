@@ -2,6 +2,7 @@ using GestionIntegralObras.Web.Data;
 using GestionIntegralObras.Web.Models.Viandas;
 using GestionIntegralObras.Web.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
+using GestionIntegralObras.Web.Helpers;
 
 namespace GestionIntegralObras.Web.Repositories
 {
@@ -104,10 +105,10 @@ namespace GestionIntegralObras.Web.Repositories
                            SET Estado = @Estado,
                                HoraEntrega = CASE WHEN @Estado <> 'Entregada' THEN NULL
                                                   WHEN ev.Estado = 'Entregada' THEN ev.HoraEntrega
-                                                  ELSE COALESCE(@Hora, CAST(GETDATE() AS TIME)) END,
+                                                  ELSE @Hora END,
                                UsuarioResponsableId = @UsuarioId,
                                Observaciones = @Observaciones,
-                               FechaModificacion = SYSDATETIME()
+                               FechaModificacion = @Ahora
                            OUTPUT INSERTED.JornadaId
                            FROM dbo.EntregasViandas ev
                            INNER JOIN dbo.ViandasJornada j ON j.Id = ev.JornadaId
@@ -119,7 +120,8 @@ namespace GestionIntegralObras.Web.Repositories
                 cmd.Parameters.AddWithValue("@Estado", estado);
                 cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
                 cmd.Parameters.AddWithValue("@Observaciones", string.IsNullOrWhiteSpace(observaciones) ? DBNull.Value : observaciones.Trim());
-                cmd.Parameters.Add("@Hora", System.Data.SqlDbType.Time).Value = hora.HasValue ? hora.Value : DBNull.Value;
+                cmd.Parameters.Add("@Hora", System.Data.SqlDbType.Time).Value = hora ?? Reloj.HoraActual;
+                cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
                 jornadaId = await cmd.ExecuteScalarAsync();
             }
             // Si no se hace Commit, la transacción se deshace sola al salir
@@ -134,8 +136,8 @@ namespace GestionIntegralObras.Web.Repositories
             using var conn = await _conexion.AbrirConexionAsync();
             using var tx = conn.BeginTransaction();
             var sql = @"UPDATE ev
-                        SET Estado = 'Entregada', HoraEntrega = COALESCE(@Hora, CAST(GETDATE() AS TIME)),
-                            UsuarioResponsableId = @UsuarioId, FechaModificacion = SYSDATETIME()
+                        SET Estado = 'Entregada', HoraEntrega = @Hora,
+                            UsuarioResponsableId = @UsuarioId, FechaModificacion = @Ahora
                         FROM dbo.EntregasViandas ev
                         INNER JOIN dbo.ViandasJornada j ON j.Id = ev.JornadaId
                         WHERE ev.JornadaId = @JornadaId AND ev.Estado = 'Pendiente' AND j.Cerrada = 0";
@@ -144,7 +146,8 @@ namespace GestionIntegralObras.Web.Repositories
             {
                 cmd.Parameters.AddWithValue("@JornadaId", jornadaId);
                 cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
-                cmd.Parameters.Add("@Hora", System.Data.SqlDbType.Time).Value = hora.HasValue ? hora.Value : DBNull.Value;
+                cmd.Parameters.Add("@Hora", System.Data.SqlDbType.Time).Value = hora ?? Reloj.HoraActual;
+                cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
                 cantidad = await cmd.ExecuteNonQueryAsync();
             }
             await RecalcularAsync(conn, tx, jornadaId);
@@ -174,11 +177,12 @@ namespace GestionIntegralObras.Web.Repositories
         {
             using var conn = await _conexion.AbrirConexionAsync();
             var sql = @"UPDATE dbo.ViandasJornada
-                        SET Cerrada = 1, FechaCierre = SYSDATETIME(), UsuarioCierreId = @UsuarioId
+                        SET Cerrada = 1, FechaCierre = @Ahora, UsuarioCierreId = @UsuarioId
                         WHERE Id = @Id AND Cerrada = 0";
             using var cmd = new SqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Id", jornadaId);
             cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
+            cmd.Parameters.Add("@Ahora", System.Data.SqlDbType.DateTime2).Value = Reloj.Ahora;
             if (await cmd.ExecuteNonQueryAsync() == 0) throw new InvalidOperationException(MensajeCerrado);
         }
 

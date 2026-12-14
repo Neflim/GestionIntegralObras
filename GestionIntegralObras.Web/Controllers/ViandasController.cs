@@ -19,7 +19,7 @@ namespace GestionIntegralObras.Web.Controllers
         public async Task<IActionResult> Index(DateTime? fecha, string turno = "Almuerzo")
         {
             var puedeEditar = User.IsInRole("Administrador") || User.IsInRole("Responsable de viandas");
-            var vm = await _service.ObtenerJornadaAsync(fecha ?? DateTime.Today, turno, ObtenerUsuarioActualId(), puedeEditar);
+            var vm = await _service.ObtenerJornadaAsync(fecha ?? Reloj.Hoy, turno, ObtenerUsuarioActualId(), puedeEditar);
             return View(vm);
         }
 

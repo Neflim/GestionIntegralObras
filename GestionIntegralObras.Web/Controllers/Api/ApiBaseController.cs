@@ -83,6 +83,20 @@ namespace GestionIntegralObras.Web.Controllers.Api
             throw new InvalidOperationException("La hora no es válida (tiene que ser horas:minutos, por ejemplo 08:30).");
         }
 
+        /// <summary>
+        /// Fecha y hora cargadas en el celular. Sin dato, ahora. Una hora adelantada (reloj del
+        /// celular mal puesto) se toma como ahora: nada puede quedar registrado en el futuro.
+        /// </summary>
+        protected static DateTime LeerMomento(string? texto)
+        {
+            var ahora = Reloj.Ahora;
+            if (string.IsNullOrWhiteSpace(texto)) return ahora;
+            if (!DateTime.TryParseExact(texto.Trim(), new[] { "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss" },
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var momento))
+                throw new InvalidOperationException("La fecha y hora no son válidas (tiene que ser año-mes-día horas:minutos, por ejemplo 2026-12-13 08:30).");
+            return momento > ahora ? ahora : momento;
+        }
+
         protected static string Fecha(DateTime fecha) => fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         protected static string? Hora(TimeSpan? hora) => hora?.ToString(@"hh\:mm", CultureInfo.InvariantCulture);

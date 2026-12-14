@@ -27,7 +27,7 @@ namespace GestionIntegralObras.Web.Controllers
         {
             // Al entrar se muestran solo los últimos días; con las fechas en blanco, todo el historial
             var soloRecientes = !Request.Query.ContainsKey("fechaDesde") && !Request.Query.ContainsKey("fechaHasta");
-            if (soloRecientes) fechaDesde = DateTime.Today.AddDays(-DiasRecientes);
+            if (soloRecientes) fechaDesde = Reloj.Hoy.AddDays(-DiasRecientes);
 
             var vm = new MovimientosListadoViewModel
             {

@@ -36,7 +36,7 @@ namespace GestionIntegralObras.Web.Controllers
         [Authorize(Roles = RolesEdicion)]
         public async Task<IActionResult> Crear()
         {
-            var vm = new ObraFormViewModel { FechaInicio = DateTime.Today };
+            var vm = new ObraFormViewModel { FechaInicio = Reloj.Hoy };
             await SugerirCodigoAsync(vm);
             return View(vm);
         }
@@ -110,7 +110,7 @@ namespace GestionIntegralObras.Web.Controllers
         {
             try
             {
-                await _service.FinalizarAsync(id, DateTime.Today, ObtenerUsuarioActualId());
+                await _service.FinalizarAsync(id, Reloj.Hoy, ObtenerUsuarioActualId());
                 TempData["Exito"] = "Obra marcada como finalizada.";
             }
             catch (Exception ex)
@@ -134,6 +134,6 @@ namespace GestionIntegralObras.Web.Controllers
 
         /// <summary>Código que le tocaría hoy. El definitivo se asigna al guardar, según el año de inicio.</summary>
         private async Task SugerirCodigoAsync(ObraFormViewModel vm)
-            => vm.CodigoObra = await _service.ProximoCodigoAsync(vm.FechaInicio ?? DateTime.Today);
+            => vm.CodigoObra = await _service.ProximoCodigoAsync(vm.FechaInicio ?? Reloj.Hoy);
     }
 }
