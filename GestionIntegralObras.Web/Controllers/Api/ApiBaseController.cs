@@ -18,6 +18,7 @@ namespace GestionIntegralObras.Web.Controllers.Api
     [Produces("application/json")]
     [Authorize(AuthenticationSchemes = BearerTokenDefaults.AuthenticationScheme)]
     [ServiceFilter(typeof(ValidadorTokenApi))]
+    [ServiceFilter(typeof(OperacionUnicaApi), Order = 1)]
     public abstract class ApiBaseController : ControllerBase
     {
         protected const string Admin = "Administrador";

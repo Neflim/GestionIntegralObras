@@ -48,6 +48,7 @@ fun PantallaPanol(vm: ObrasViewModel) {
         BarraModulo(vm, "Pañol", if (editable || lista == null) "Entregas de herramientas" else "Solo consulta")
         Lista {
             item { Mensajes(vm) }
+            item { EstadoEnvios(vm) }
             if (editable) {
                 item { BotonPrincipal("Nueva entrega", vm::irANuevaEntrega, trabajando = vm.ocupado, etiqueta = "nueva-entrega") }
             }
@@ -86,13 +87,17 @@ private fun FilaEntrega(e: EntregaHerramienta, editable: Boolean, alDevolver: (E
         detalle = listOfNotNull(e.trabajador.nombre, e.obra).joinToString(" · ") +
             "\n${e.herramientaCodigo} · $cuanto · ${fechaCorta(e.fechaHora)}",
         etiqueta = "entrega-${e.id}",
-        alTocar = if (editable && e.pendiente > 0) ({ alDevolver(e) }) else null,
+        alTocar = if (editable && e.pendiente > 0 && e.id > 0) ({ alDevolver(e) }) else null,
         extra = e.observaciones,
     ) {
-        if (editable && e.pendiente > 0) {
-            BotonChico("Devolver", { alDevolver(e) }, "devolver-${e.id}", principal = false, icono = Iconos.Devolver)
-        } else {
-            EstadoChip(Etiquetas.entregaHerramienta(e.estado), tonoEntrega(e.estado))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Una entrega cargada sin señal todavía no está en la web: se puede devolver cuando llegue
+            if (editable && e.pendiente > 0 && e.id > 0) {
+                BotonChico("Devolver", { alDevolver(e) }, "devolver-${e.id}", principal = false, icono = Iconos.Devolver)
+            } else {
+                EstadoChip(Etiquetas.entregaHerramienta(e.estado), tonoEntrega(e.estado))
+            }
+            if (e.sinEnviar) MarcaSinEnviar()
         }
     }
 }

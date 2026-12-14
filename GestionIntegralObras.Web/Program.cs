@@ -49,6 +49,7 @@ builder.Services.AddScoped<IObrasRepository, ObrasRepository>();
 builder.Services.AddScoped<IViandasRepository, ViandasRepository>();
 builder.Services.AddScoped<IUsuariosRepository, UsuariosRepository>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
+builder.Services.AddScoped<IOperacionesAppRepository, OperacionesAppRepository>();
 
 // Servicios de Negocio (Inyección de Dependencias)
 builder.Services.AddScoped<IPersonalService, PersonalService>();
@@ -70,6 +71,8 @@ builder.Services.AddScoped<ClavesService>();
 
 // API del celular: comprueba en cada pedido que el token siga valiendo
 builder.Services.AddScoped<ValidadorTokenApi>();
+// API del celular: lo que se reenvía después de un corte de señal no se carga dos veces
+builder.Services.AddScoped<OperacionUnicaApi>();
 
 // Copias de seguridad
 builder.Services.AddScoped<CopiaSeguridadService>();

@@ -50,6 +50,7 @@ fun PantallaInicio(vm: ObrasViewModel) {
                 Boton("Reintentar", vm::actualizarUsuario, Modifier.fillMaxWidth(), icono = Iconos.Recargar)
             }
             Mensajes(vm)
+            EstadoEnvios(vm)
             Titulo(hoyEnPalabras(), color = colores.suave)
             if (p.verViandas) {
                 TarjetaModulo(Iconos.Viandas, Modulo.Viandas.nombre, "Control de entregas del día, por turno.", !p.editarViandas) {

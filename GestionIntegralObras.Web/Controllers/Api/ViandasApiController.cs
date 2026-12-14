@@ -5,6 +5,7 @@ using GestionIntegralObras.Web.ViewModels.Viandas;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace GestionIntegralObras.Web.Controllers.Api
 {
@@ -46,16 +47,16 @@ namespace GestionIntegralObras.Web.Controllers.Api
         [Authorize(AuthenticationSchemes = BearerTokenDefaults.AuthenticationScheme, Roles = RolesApi.EditarViandas)]
         public Task<IActionResult> MarcarEntrega(int id, EstadoViandaPedido pedido) => EjecutarAsync(async () =>
         {
-            await _service.RegistrarEntregaIndividualAsync(id, pedido.Estado, UsuarioId, LimpiarNota(pedido.Observaciones));
+            await _service.RegistrarEntregaIndividualAsync(id, pedido.Estado, UsuarioId, LimpiarNota(pedido.Observaciones), LeerHora(pedido.Hora));
             return Ok(new MensajeDto("Cambio guardado."));
         });
 
         /// <summary>POST api/viandas/jornadas/{id}/marcar-pendientes — todas las pendientes pasan a entregadas.</summary>
         [HttpPost("jornadas/{id:int}/marcar-pendientes")]
         [Authorize(AuthenticationSchemes = BearerTokenDefaults.AuthenticationScheme, Roles = RolesApi.EditarViandas)]
-        public Task<IActionResult> MarcarPendientes(int id) => EjecutarAsync(async () =>
+        public Task<IActionResult> MarcarPendientes(int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] HoraPedido? pedido) => EjecutarAsync(async () =>
         {
-            var cantidad = await _service.MarcarPendientesComoEntregadasAsync(id, UsuarioId);
+            var cantidad = await _service.MarcarPendientesComoEntregadasAsync(id, UsuarioId, LeerHora(pedido?.Hora));
             return Ok(new MensajeDto($"{cantidad} vianda(s) marcadas como entregadas.", cantidad));
         });
 

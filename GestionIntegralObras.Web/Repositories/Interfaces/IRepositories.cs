@@ -91,8 +91,9 @@ namespace GestionIntegralObras.Web.Repositories.Interfaces
         Task IniciarJornadaAsync(DateTime fecha, string turno, int usuarioId);
         Task AgregarTrabajadoresFaltantesAsync(int jornadaId, int usuarioId);
         Task<List<EntregaVianda>> ObtenerEntregasJornadaAsync(int jornadaId);
-        Task ActualizarEntregaAsync(int entregaId, string estado, int usuarioId, string? observaciones);
-        Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId);
+        /// <summary>[hora]: la hora en que se marcó en el celular (si se mandó más tarde, sin señal). Null = la de ahora.</summary>
+        Task ActualizarEntregaAsync(int entregaId, string estado, int usuarioId, string? observaciones, TimeSpan? hora = null);
+        Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId, TimeSpan? hora = null);
         Task ActualizarRecibidasAsync(int jornadaId, int recibidas, string? observaciones);
         Task CerrarJornadaAsync(int jornadaId, int usuarioId);
         Task ReabrirJornadaAsync(int jornadaId);

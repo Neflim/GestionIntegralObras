@@ -79,8 +79,17 @@ namespace GestionIntegralObras.Web.ViewModels.Api
         [Required(ErrorMessage = "Falta el estado.")]
         public string Estado { get; set; } = string.Empty;
 
+        /// <summary>Hora en que se marcó en el celular ("HH:mm"), para cuando se manda más tarde sin señal. Opcional.</summary>
+        public string? Hora { get; set; }
+
         [StringLength(500, ErrorMessage = "La nota puede tener hasta 500 caracteres.")]
         public string? Observaciones { get; set; }
+    }
+
+    /// <summary>Hora en que se tocó en el celular ("HH:mm"). Opcional: si no viene, la del servidor.</summary>
+    public class HoraPedido
+    {
+        public string? Hora { get; set; }
     }
 
     public class RecibidasPedido

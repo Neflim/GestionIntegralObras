@@ -8,13 +8,18 @@ import io.github.neflim.gestionobras.nucleo.RegistroAsistencia
 import io.github.neflim.gestionobras.nucleo.Trabajador
 import io.github.neflim.gestionobras.nucleo.coincide
 import io.github.neflim.gestionobras.nucleo.leerAsistenciaDia
-import io.github.neflim.gestionobras.red.Api
+import io.github.neflim.gestionobras.nucleo.superponerAsistencia
+import io.github.neflim.gestionobras.red.Cambio
 import org.json.JSONObject
 
 /** Asistencia de un día: entradas, presentes de todos y salidas. Corregir o borrar queda en la web. */
 class ModuloAsistencia(private val t: Tareas) {
     var fecha by mutableStateOf(t.hoy())
         private set
+
+    private var base: AsistenciaDia? = null
+
+    /** Lo que se ve: lo último de la web con las cargas sin enviar encima. */
     var dia by mutableStateOf<AsistenciaDia?>(null)
         private set
     var busqueda by mutableStateOf("")
@@ -38,19 +43,29 @@ class ModuloAsistencia(private val t: Tareas) {
     val registros: List<RegistroAsistencia>
         get() = dia?.registros.orEmpty().filter { coincide(busqueda, it.trabajador.nombre, it.trabajador.legajo, it.trabajador.sector) }
 
+    private val vista get() = "asistencia:$fecha"
+
     /** La hora que se propone: la del celular si es hoy; otro día, hay que escribirla. */
     private fun horaPropuesta() = if (esHoy) t.ahora().enTexto() else ""
 
-    private fun leerDia(api: Api) = leerAsistenciaDia(api.conSesion("GET", "/api/asistencia?fecha=$fecha", null))
+    fun refrescar() {
+        dia = base?.let { superponerAsistencia(it, t.pendientesDe(vista)) }
+    }
 
-    fun cargar() = t.pedir(::leerDia) { dia = it }
+    fun cargar() = t.leer(vista, "/api/asistencia?fecha=$fecha", ::leerAsistenciaDia) {
+        base = it
+        refrescar()
+    }
 
     fun reiniciar() {
         fecha = t.hoy()
+        base = null
         dia = null
         busqueda = ""
         cerrarDialogo()
     }
+
+    private fun despues(enviado: Boolean) = if (enviado) cargar() else refrescar()
 
     /** No se puede cargar asistencia de días que todavía no pasaron. */
     fun moverDia(dias: Long) {
@@ -103,12 +118,10 @@ class ModuloAsistencia(private val t: Tareas) {
             .put("estado", estadoElegido)
             .put("hora", horaElegida ?: JSONObject.NULL)
             .put("observaciones", notaElegida ?: JSONObject.NULL)
-        t.pedir({ api ->
-            api.conSesion("POST", "/api/asistencia/entradas", pedido)
-            leerDia(api)
-        }) {
+        val texto = estadoElegido + (horaElegida?.let { " ($it)" } ?: "")
+        t.cambiar(Cambio("POST", "/api/asistencia/entradas", pedido, "Asistencia: $texto · ${trabajador.nombre}", vista)) {
             paraEntrada = null
-            dia = it
+            despues(it)
         }
     }
 
@@ -119,25 +132,25 @@ class ModuloAsistencia(private val t: Tareas) {
             t.mostrarError("«Presentes a todos» es solo para hoy. Para otro día cargá a cada uno con su hora.")
             return
         }
+        val horaAhora = t.ahora().enTexto()
         t.confirmar(
-            Confirmacion(
-                "Presentes a todos",
-                "Los $faltan trabajador(es) sin cargar van a quedar presentes a las ${t.ahora().enTexto()}.",
-                "Marcar presentes",
-            ) {
-                val horaAhora = t.ahora().enTexto()
-                t.pedir({ api ->
-                    val r = api.conSesion("POST", "/api/asistencia/presentes", JSONObject().put("fecha", fecha.toString()).put("hora", horaAhora))
-                    r.optString("mensaje") to leerDia(api)
-                }) { (mensaje, nuevo) ->
-                    dia = nuevo
-                    t.avisar(mensaje)
+            Confirmacion("Presentes a todos", "Los $faltan trabajador(es) sin cargar van a quedar presentes a las $horaAhora.", "Marcar presentes") {
+                t.cambiar(
+                    Cambio(
+                        "POST", "/api/asistencia/presentes", JSONObject().put("fecha", fecha.toString()).put("hora", horaAhora),
+                        "Asistencia: presentes a todos ($faltan) a las $horaAhora", vista,
+                    ),
+                ) {
+                    despues(it)
+                    t.avisar("$faltan trabajador(es) marcados como presentes.")
                 }
             },
         )
     }
 
     fun abrirSalida(registro: RegistroAsistencia) {
+        // Una entrada cargada sin señal todavía no existe en la web: la salida se puede marcar cuando llegue
+        if (!registro.salidaPosible) return
         paraSalida = registro
         hora = horaPropuesta()
         nota = ""
@@ -150,12 +163,9 @@ class ModuloAsistencia(private val t: Tareas) {
             return
         }
         val pedido = JSONObject().put("hora", horaLimpia).put("observaciones", nota.trim().takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
-        t.pedir({ api ->
-            api.conSesion("POST", "/api/asistencia/${registro.id}/salida", pedido)
-            leerDia(api)
-        }) {
+        t.cambiar(Cambio("POST", "/api/asistencia/${registro.id}/salida", pedido, "Salida ($horaLimpia) · ${registro.trabajador.nombre}", vista)) {
             paraSalida = null
-            dia = it
+            despues(it)
         }
     }
 

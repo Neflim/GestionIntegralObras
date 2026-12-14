@@ -96,7 +96,7 @@ namespace GestionIntegralObras.Web.Repositories
             return lista;
         }
 
-        public async Task ActualizarEntregaAsync(int entregaId, string estado, int usuarioId, string? observaciones)
+        public async Task ActualizarEntregaAsync(int entregaId, string estado, int usuarioId, string? observaciones, TimeSpan? hora = null)
         {
             using var conn = await _conexion.AbrirConexionAsync();
             using var tx = conn.BeginTransaction();
@@ -104,7 +104,7 @@ namespace GestionIntegralObras.Web.Repositories
                            SET Estado = @Estado,
                                HoraEntrega = CASE WHEN @Estado <> 'Entregada' THEN NULL
                                                   WHEN ev.Estado = 'Entregada' THEN ev.HoraEntrega
-                                                  ELSE CAST(GETDATE() AS TIME) END,
+                                                  ELSE COALESCE(@Hora, CAST(GETDATE() AS TIME)) END,
                                UsuarioResponsableId = @UsuarioId,
                                Observaciones = @Observaciones,
                                FechaModificacion = SYSDATETIME()
@@ -119,6 +119,7 @@ namespace GestionIntegralObras.Web.Repositories
                 cmd.Parameters.AddWithValue("@Estado", estado);
                 cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
                 cmd.Parameters.AddWithValue("@Observaciones", string.IsNullOrWhiteSpace(observaciones) ? DBNull.Value : observaciones.Trim());
+                cmd.Parameters.Add("@Hora", System.Data.SqlDbType.Time).Value = hora.HasValue ? hora.Value : DBNull.Value;
                 jornadaId = await cmd.ExecuteScalarAsync();
             }
             // Si no se hace Commit, la transacción se deshace sola al salir
@@ -128,12 +129,12 @@ namespace GestionIntegralObras.Web.Repositories
             tx.Commit();
         }
 
-        public async Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId)
+        public async Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId, TimeSpan? hora = null)
         {
             using var conn = await _conexion.AbrirConexionAsync();
             using var tx = conn.BeginTransaction();
             var sql = @"UPDATE ev
-                        SET Estado = 'Entregada', HoraEntrega = CAST(GETDATE() AS TIME),
+                        SET Estado = 'Entregada', HoraEntrega = COALESCE(@Hora, CAST(GETDATE() AS TIME)),
                             UsuarioResponsableId = @UsuarioId, FechaModificacion = SYSDATETIME()
                         FROM dbo.EntregasViandas ev
                         INNER JOIN dbo.ViandasJornada j ON j.Id = ev.JornadaId
@@ -143,6 +144,7 @@ namespace GestionIntegralObras.Web.Repositories
             {
                 cmd.Parameters.AddWithValue("@JornadaId", jornadaId);
                 cmd.Parameters.AddWithValue("@UsuarioId", usuarioId);
+                cmd.Parameters.Add("@Hora", System.Data.SqlDbType.Time).Value = hora.HasValue ? hora.Value : DBNull.Value;
                 cantidad = await cmd.ExecuteNonQueryAsync();
             }
             await RecalcularAsync(conn, tx, jornadaId);

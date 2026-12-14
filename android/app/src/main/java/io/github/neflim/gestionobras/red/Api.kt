@@ -39,6 +39,9 @@ class Api(
         const val NO_ES_EL_SERVIDOR = "no_es_el_servidor"
         const val SESION_VENCIDA = "sesion_vencida"
 
+        /** Encabezado con el código único de cada cambio: si se reenvía, la web no lo carga dos veces. */
+        const val ENCABEZADO_OPERACION = "X-Operacion-Id"
+
         private const val ESPERA_CONEXION_MS = 8_000
         private const val ESPERA_RESPUESTA_MS = 20_000
 
@@ -86,15 +89,16 @@ class Api(
     /**
      * Pedido con el token de la sesión guardada. Lo usan las pantallas de viandas, asistencia y pañol.
      * Si el token venció lo renueva y vuelve a probar una vez.
+     * [operacionId]: el código único de un cambio (ver [ENCABEZADO_OPERACION]).
      */
-    fun conSesion(metodo: String, ruta: String, cuerpo: JSONObject?): JSONObject {
+    fun conSesion(metodo: String, ruta: String, cuerpo: JSONObject?, operacionId: String? = null): JSONObject {
         var sesion = guarda.leer() ?: throw sesionVencida()
         if (sesion.venceEn - reloj() < MARGEN_RENOVAR_MS) sesion = renovar(sesion)
 
-        var r = enviar(metodo, ruta, cuerpo, sesion.token)
+        var r = enviar(metodo, ruta, cuerpo, sesion.token, operacionId)
         if (r.http == 401) {
             sesion = renovar(sesion)
-            r = enviar(metodo, ruta, cuerpo, sesion.token)
+            r = enviar(metodo, ruta, cuerpo, sesion.token, operacionId)
         }
         if (r.http == 401) {
             guarda.guardar(null)
@@ -133,7 +137,7 @@ class Api(
         }
     }
 
-    private fun enviar(metodo: String, ruta: String, cuerpo: JSONObject?, token: String?): Respuesta {
+    private fun enviar(metodo: String, ruta: String, cuerpo: JSONObject?, token: String?, operacionId: String? = null): Respuesta {
         val conexion = try {
             URL(base + ruta).openConnection() as HttpURLConnection
         } catch (e: IOException) {
@@ -146,6 +150,7 @@ class Api(
             conexion.instanceFollowRedirects = false
             conexion.setRequestProperty("Accept", "application/json")
             if (token != null) conexion.setRequestProperty("Authorization", "Bearer $token")
+            if (operacionId != null) conexion.setRequestProperty(ENCABEZADO_OPERACION, operacionId)
             if (cuerpo != null) {
                 conexion.doOutput = true
                 conexion.setRequestProperty("Content-Type", "application/json; charset=utf-8")

@@ -3,6 +3,8 @@
 
     <!-- Para hablar con la web (la API). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Para enterarse de cuándo vuelve la señal y mandar lo pendiente. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Sin copia en la nube: la sesión es de este celu nomás.
          red.xml cambia según la versión: «prueba» permite http (la PC en el Wi-Fi), «final» solo https. -->

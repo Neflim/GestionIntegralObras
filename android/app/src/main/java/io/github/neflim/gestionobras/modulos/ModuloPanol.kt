@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.neflim.gestionobras.nucleo.EntregaHerramienta
+import io.github.neflim.gestionobras.nucleo.Etiquetas
 import io.github.neflim.gestionobras.nucleo.Herramienta
 import io.github.neflim.gestionobras.nucleo.Obra
 import io.github.neflim.gestionobras.nucleo.OpcionesPanol
@@ -13,7 +14,9 @@ import io.github.neflim.gestionobras.nucleo.Trabajador
 import io.github.neflim.gestionobras.nucleo.coincide
 import io.github.neflim.gestionobras.nucleo.leerOpcionesPanol
 import io.github.neflim.gestionobras.nucleo.leerPanolLista
-import io.github.neflim.gestionobras.red.Api
+import io.github.neflim.gestionobras.nucleo.superponerOpciones
+import io.github.neflim.gestionobras.nucleo.superponerPanol
+import io.github.neflim.gestionobras.red.Cambio
 import org.json.JSONObject
 
 /** Qué se está eligiendo en la lista con buscador de la entrega nueva. */
@@ -21,6 +24,14 @@ enum class Eleccion(val titulo: String) { Herramienta("Elegí la herramienta"), 
 
 /** Entregas y devoluciones de herramientas. Las altas y reparaciones quedan en la web. */
 class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Unit) {
+    companion object {
+        /** Todo el pañol es una sola pantalla para lo sin enviar. */
+        const val VISTA = "panol"
+    }
+
+    private var base: PanolLista? = null
+
+    /** Lo que se ve: lo último de la web con las entregas y devoluciones sin enviar encima. */
     var lista by mutableStateOf<PanolLista?>(null)
         private set
 
@@ -37,6 +48,7 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
     var nota by mutableStateOf("")
 
     // Entrega nueva
+    private var opcionesBase: OpcionesPanol? = null
     var opciones by mutableStateOf<OpcionesPanol?>(null)
         private set
     var herramienta by mutableStateOf<Herramienta?>(null)
@@ -55,19 +67,33 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
             coincide(busqueda, it.herramientaCodigo, it.herramientaNombre, it.trabajador.nombre, it.obra ?: "")
         }
 
-    private fun leerLista(api: Api) =
-        leerPanolLista(api.conSesion("GET", "/api/panol/entregas" + if (verTodas) "?estado=Todas" else "", null))
+    fun refrescar() {
+        val pendientes = t.pendientesDe(VISTA)
+        lista = base?.let { superponerPanol(it, pendientes) }
+        opciones = opcionesBase?.let { superponerOpciones(it, pendientes) }
+    }
 
-    fun cargar() = t.pedir(::leerLista) { lista = it }
+    fun cargar() = t.leer(
+        "panol:" + if (verTodas) "todas" else "pendientes",
+        "/api/panol/entregas" + if (verTodas) "?estado=Todas" else "",
+        ::leerPanolLista,
+    ) {
+        base = it
+        refrescar()
+    }
 
     fun reiniciar() {
+        base = null
         lista = null
+        opcionesBase = null
         opciones = null
         verTodas = false
         busqueda = ""
         paraDevolver = null
         eligiendo = null
     }
+
+    private fun despues(enviado: Boolean) = if (enviado) cargar() else refrescar()
 
     fun cambiarVista(todas: Boolean) {
         if (todas == verTodas) return
@@ -78,7 +104,8 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
     // ---------- Devolución ----------
 
     fun abrirDevolucion(entrega: EntregaHerramienta) {
-        if (entrega.pendiente <= 0) return
+        // Una entrega cargada sin señal todavía no existe en la web: se puede devolver cuando llegue
+        if (entrega.pendiente <= 0 || entrega.id <= 0) return
         paraDevolver = entrega
         cantidad = entrega.pendiente
         estadoDevolucion = "BuenEstado"
@@ -99,21 +126,20 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
             t.mostrarError("La cantidad tiene que estar entre 1 y ${entrega.pendiente}.")
             return
         }
-        val pedido = JSONObject().put("cantidad", cantidad).put("estado", estadoDevolucion)
+        val cuantas = cantidad
+        val pedido = JSONObject().put("cantidad", cuantas).put("estado", estadoDevolucion)
             .put("observaciones", nota.trim().takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
-        t.pedir({ api ->
-            api.conSesion("POST", "/api/panol/entregas/${entrega.id}/devolucion", pedido)
-            leerLista(api)
-        }) {
+        val texto = "Devolución: $cuantas × ${entrega.herramientaNombre} (${Etiquetas.devolucion(estadoDevolucion).lowercase()}) · ${entrega.trabajador.nombre}"
+        t.cambiar(Cambio("POST", "/api/panol/entregas/${entrega.id}/devolucion", pedido, texto, VISTA)) {
             paraDevolver = null
-            lista = it
+            despues(it)
             t.avisar("Devolución registrada: ${entrega.herramientaNombre}.")
         }
     }
 
     // ---------- Entrega nueva ----------
 
-    /** Prepara el formulario y trae herramientas disponibles, trabajadores y obras. */
+    /** Prepara el formulario con las herramientas disponibles, trabajadores y obras (sin señal, las últimas guardadas). */
     fun empezarEntrega(listo: () -> Unit) {
         herramienta = null
         trabajador = null
@@ -122,8 +148,9 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
         estadoInicial = "Buen estado"
         nota = ""
         eligiendo = null
-        t.pedir({ api -> leerOpcionesPanol(api.conSesion("GET", "/api/panol/opciones", null)) }) {
-            opciones = it
+        t.leer("panol:opciones", "/api/panol/opciones", ::leerOpcionesPanol) {
+            opcionesBase = it
+            refrescar()
             listo()
         }
     }
@@ -158,20 +185,24 @@ class ModuloPanol(private val t: Tareas, private val alTerminarEntrega: () -> Un
         val quien = trabajador ?: return t.mostrarError("Elegí quién la recibe.")
         if (cantidad !in 1..h.disponible) return t.mostrarError("Hay ${h.disponible} disponible(s) de esa herramienta.")
         if (estadoInicial.isBlank()) return t.mostrarError("Escribí en qué estado se entrega.")
+        val cuantas = cantidad
         val pedido = JSONObject()
             .put("herramientaId", h.id)
             .put("trabajadorId", quien.id)
             .put("obraId", obra?.id ?: JSONObject.NULL)
-            .put("cantidad", cantidad)
+            .put("cantidad", cuantas)
             .put("estadoInicial", estadoInicial.trim().take(40))
             .put("observaciones", nota.trim().takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
-        t.pedir({ api ->
-            api.conSesion("POST", "/api/panol/entregas", pedido)
-            leerLista(api)
-        }) {
-            lista = it
+        // Para mostrarla en la lista mientras no se envía
+        val extra = JSONObject()
+            .put("herramientaCodigo", h.codigo)
+            .put("herramientaNombre", h.nombre)
+            .put("trabajadorNombre", quien.nombre)
+            .put("obra", obra?.nombre ?: JSONObject.NULL)
+        t.cambiar(Cambio("POST", "/api/panol/entregas", pedido, "Entrega: $cuantas × ${h.nombre} a ${quien.nombre}", VISTA, extra)) {
+            despues(it)
             alTerminarEntrega()
-            t.avisar("Entregado: $cantidad × ${h.nombre} a ${quien.nombre}.")
+            t.avisar("Entregado: $cuantas × ${h.nombre} a ${quien.nombre}.")
         }
     }
 }

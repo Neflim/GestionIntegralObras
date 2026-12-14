@@ -84,8 +84,8 @@ namespace GestionIntegralObras.Web.Services.Interfaces
     {
         Task<ViandasJornadaViewModel> ObtenerJornadaAsync(DateTime fecha, string turno, int usuarioId, bool puedeEditar);
         Task IniciarJornadaAsync(DateTime fecha, string turno, int usuarioId);
-        Task RegistrarEntregaIndividualAsync(int entregaId, string estado, int usuarioId, string? observaciones);
-        Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId);
+        Task RegistrarEntregaIndividualAsync(int entregaId, string estado, int usuarioId, string? observaciones, TimeSpan? hora = null);
+        Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId, TimeSpan? hora = null);
         Task GuardarRecibidasAsync(int jornadaId, int recibidas, int usuarioId, string? observaciones);
         Task CerrarJornadaAsync(int jornadaId, int usuarioId);
         Task ReabrirJornadaAsync(int jornadaId, int usuarioId);

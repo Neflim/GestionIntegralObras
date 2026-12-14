@@ -306,6 +306,19 @@ CREATE TABLE dbo.Auditoria (
 );
 
 CREATE INDEX IX_Auditoria_Fecha_Modulo ON dbo.Auditoria(FechaHora, Modulo);
+
+-- Envíos de la app del celular ya recibidos: si se cortó la señal justo cuando la web contestaba,
+-- la app reenvía con el mismo código y la web no lo carga dos veces (ver ActualizarBase-AppSinSenal.sql)
+CREATE TABLE dbo.OperacionesApp (
+    Id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_OperacionesApp PRIMARY KEY,
+    UsuarioId INT NOT NULL CONSTRAINT FK_OperacionesApp_Usuarios REFERENCES dbo.Usuarios(Id),
+    Ruta NVARCHAR(200) NOT NULL,
+    Recibida DATETIME2(0) NOT NULL CONSTRAINT DF_OperacionesApp_Recibida DEFAULT SYSDATETIME(),
+    CodigoHttp INT NULL,
+    Respuesta NVARCHAR(MAX) NULL
+);
+
+CREATE INDEX IX_OperacionesApp_Recibida ON dbo.OperacionesApp(Recibida);
 GO
 
 -- ============================================================================

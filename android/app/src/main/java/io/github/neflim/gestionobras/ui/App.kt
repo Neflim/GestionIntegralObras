@@ -32,6 +32,7 @@ fun App(vm: ObrasViewModel) {
             Pantalla.Asistencia -> PantallaAsistencia(vm)
             Pantalla.Panol -> PantallaPanol(vm)
             Pantalla.NuevaEntrega -> PantallaNuevaEntrega(vm)
+            Pantalla.Pendientes -> PantallaPendientes(vm)
         }
         vm.confirmacion?.let { DialogoConfirmacion(it, vm::responderConfirmacion) }
     }

@@ -11,6 +11,7 @@ Nunca correrla contra una base con datos reales.
 import datetime
 import json
 import sys
+import uuid
 import urllib.error
 import urllib.request
 
@@ -20,9 +21,10 @@ NUEVA = "Prueba-Api-2026"
 HOY = datetime.date.today()
 
 fallas = []
+ULTIMOS_ENCABEZADOS = {}
 
 
-def pedir(metodo, ruta, cuerpo=None, token=None):
+def pedir(metodo, ruta, cuerpo=None, token=None, encabezados=None):
     datos = None if cuerpo is None else json.dumps(cuerpo).encode()
     pedido = urllib.request.Request(BASE + ruta, data=datos, method=metodo)
     pedido.add_header("Accept", "application/json")
@@ -30,13 +32,18 @@ def pedir(metodo, ruta, cuerpo=None, token=None):
         pedido.add_header("Content-Type", "application/json")
     if token:
         pedido.add_header("Authorization", "Bearer " + token)
+    for clave, valor in (encabezados or {}).items():
+        pedido.add_header(clave, valor)
+    global ULTIMOS_ENCABEZADOS
     try:
         with urllib.request.urlopen(pedido, timeout=30) as r:
             texto = r.read().decode()
             codigo = r.status
+            ULTIMOS_ENCABEZADOS = dict(r.headers)
     except urllib.error.HTTPError as e:
         texto = e.read().decode()
         codigo = e.code
+        ULTIMOS_ENCABEZADOS = dict(e.headers)
     try:
         js = json.loads(texto) if texto else None
     except json.JSONDecodeError:
@@ -195,6 +202,11 @@ if DIA_VIANDAS:
     esperar("recibidas negativas: 400", c == 400, f"{c} {js}")
 
     esperar("marcar una entrega", pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Entregada"}, viandas)[0] == 200)
+    # Marcada sin señal y enviada más tarde: queda la hora en que se marcó en el celular
+    pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Pendiente"}, viandas)
+    c, js = pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Entregada", "hora": "12:10"}, viandas)
+    c, js = pedir("GET", f"/api/viandas?fecha={DIA_VIANDAS.isoformat()}&turno={turno}", token=viandas)
+    esperar("la vianda queda con la hora del celular", next(e for e in js["entregas"] if e["id"] == entrega)["hora"] == "12:10", js and [e for e in js["entregas"] if e["id"] == entrega])
     c, js = pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Incidencia"}, viandas)
     esperar("incidencia sin nota: 400 con el mensaje de la web", c == 400 and "nota" in js["error"], f"{c} {js}")
     c, js = pedir("POST", f"/api/viandas/entregas/{entrega}", {"estado": "Cualquiera"}, viandas)
@@ -289,6 +301,40 @@ esperar("entrega inexistente: 404", c == 404, f"{c} {js}")
 
 c, js = pedir("GET", "/api/panol/entregas", token=supervisor)
 esperar("supervisor ve el pañol sin poder editar", c == 200 and js["puedeEditar"] is False, f"{c}")
+
+# ---------------- Envíos repetidos (app sin señal) ----------------
+# Si la señal se corta justo cuando la web contesta, la app reenvía con el mismo código: no tiene que cargarse dos veces.
+
+c, js = pedir("GET", "/api/panol/opciones", token=panol)
+herramienta = next(h for h in js["herramientas"] if h["disponible"] >= 2)
+codigo_envio = str(uuid.uuid4())
+pedido_entrega = {"herramientaId": herramienta["id"], "trabajadorId": trabajador, "cantidad": 1, "estadoInicial": "Buen estado"}
+c1, js1 = pedir("POST", "/api/panol/entregas", pedido_entrega, panol, {"X-Operacion-Id": codigo_envio})
+repetida_1 = ULTIMOS_ENCABEZADOS.get("X-Operacion-Repetida")
+c2, js2 = pedir("POST", "/api/panol/entregas", pedido_entrega, panol, {"X-Operacion-Id": codigo_envio})
+repetida_2 = ULTIMOS_ENCABEZADOS.get("X-Operacion-Repetida")
+esperar("la primera vez se carga", c1 == 200 and js1["id"] and repetida_1 is None, f"{c1} {js1}")
+esperar("la segunda vez devuelve lo mismo sin cargar", c2 == 200 and js2 == js1 and repetida_2 == "1", f"{c2} {js2} {repetida_2}")
+c, js = pedir("GET", "/api/panol/opciones", token=panol)
+despues = next((h for h in js["herramientas"] if h["id"] == herramienta["id"]), {"disponible": 0})
+esperar("el stock bajó una sola vez", despues["disponible"] == herramienta["disponible"] - 1, f"{herramienta['disponible']} -> {despues['disponible']}")
+c, js = pedir("GET", "/api/panol/entregas", token=panol)
+esperar("quedó una sola entrega nueva", sum(1 for e in js["entregas"] if e["id"] == js1["id"]) == 1)
+
+c, js = pedir("POST", "/api/panol/entregas", pedido_entrega, panol, {"X-Operacion-Id": "cualquier-cosa"})
+esperar("código de envío inválido: 400", c == 400 and js.get("codigo") == "operacion_invalida", f"{c} {js}")
+
+c, js = pedir("POST", f"/api/panol/entregas/{js1['id']}/devolucion", {"cantidad": 1, "estado": "BuenEstado"}, admin, {"X-Operacion-Id": codigo_envio})
+esperar("el mismo código para otra cosa u otro usuario: 409", c == 409 and js.get("codigo") == "operacion_repetida_distinta", f"{c} {js}")
+
+codigo_error = str(uuid.uuid4())
+c1, js1 = pedir("POST", f"/api/panol/entregas/{js2['id']}/devolucion", {"cantidad": 5, "estado": "BuenEstado"}, panol, {"X-Operacion-Id": codigo_error})
+c2, js2b = pedir("POST", f"/api/panol/entregas/{js2['id']}/devolucion", {"cantidad": 5, "estado": "BuenEstado"}, panol, {"X-Operacion-Id": codigo_error})
+esperar("un error de datos se repite igual", c1 == 400 and c2 == 400 and js1 == js2b, f"{c1} {js1} / {c2} {js2b}")
+
+codigo_ok = str(uuid.uuid4())
+c, js = pedir("POST", f"/api/panol/entregas/{js2['id']}/devolucion", {"cantidad": 1, "estado": "BuenEstado"}, panol, {"X-Operacion-Id": codigo_ok})
+esperar("con otro código se devuelve bien", c == 200, f"{c} {js}")
 
 # ---------------- Bloqueo por intentos ----------------
 

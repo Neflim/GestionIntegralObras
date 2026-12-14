@@ -124,6 +124,10 @@ La app Android no se conecta a SQL Server: usa una API dentro de esta misma web 
 - **Asistencia** (`/api/asistencia`): ver el día, registrar entradas, presentes de todos y salidas. Corregir o borrar con motivo queda en la web.
 - **Pañol** (`/api/panol`): entregas pendientes, entrega nueva y devoluciones.
 - A los trabajadores la API los manda solo con id, nombre, legajo y sector: nunca con DNI, CUIL ni fecha de nacimiento.
+- **Envíos repetidos:** cada cambio que manda el celular lleva un código único, en el encabezado `X-Operacion-Id`. Si se cortó la señal justo cuando la web contestaba, la app lo reenvía con el mismo código, y la web devuelve la misma respuesta sin cargarlo de nuevo (por ejemplo, una entrega de pañol no se duplica). Los códigos se guardan en la tabla `OperacionesApp` y se borran solos a los 30 días.
+- Viandas acepta la hora en que se marcó en el celular, así una vianda marcada sin señal queda con su hora y no con la del momento en que llegó.
+
+**Actualizar una base existente:** para la app sin señal hace falta la tabla `OperacionesApp`. Se agrega ejecutando `Database/ActualizarBase-AppSinSenal.sql` en SSMS (si la base no se llama `GestionIntegralObrasDB_Demo`, hay que cambiar el nombre en la línea `USE`). No cambia nada de lo que ya existe y se puede ejecutar más de una vez. Mientras no se ejecute, la app muestra «Falta actualizar la base de datos». Las bases nuevas, creadas con `Esquema.sql` o `BaseDeDatosDemo.sql`, ya la traen.
 
 **Probar con el celular en la misma red Wi-Fi:**
 
@@ -151,6 +155,12 @@ Hay dos versiones, que se pueden tener instaladas a la vez:
 - **Asistencia:** muestra a quiénes falta cargar y a quiénes ya se cargó. Permite registrar presente con la hora del celular en un toque, o tardanza, ausente o justificado; también presentes a todos y la salida. Corregir o borrar queda en la web.
 - **Pañol:** muestra las herramientas sin devolver (o todas), registra devoluciones totales o parciales (en buen estado, dañada o perdida) y entregas nuevas, eligiendo herramienta, persona y obra con un buscador.
 - Cada parte respeta el rol: el supervisor ve todo con la etiqueta «Solo consulta» y sin botones para cargar. Lo que no se puede deshacer fácil (cerrar el día, presentes a todos) pide confirmación.
+- **Sin señal:**
+  - La app muestra lo último que se vio de cada pantalla y avisa desde qué hora.
+  - Lo que se carga queda en «Sin enviar», marcado en cada fila, y se manda solo cuando vuelve la señal, en el orden en que se cargó. Se manda aunque la app esté cerrada (WorkManager); también hay un botón «Enviar ahora».
+  - Las horas son las del momento en que se anotó. Si la web rechaza algo (por ejemplo, el día ya se cerró desde la web), queda marcado con el motivo para reintentarlo o descartarlo.
+  - Iniciar el control de viandas e ingresar necesitan señal.
+  - Si alguien sale de su usuario con cosas sin enviar, la app avisa antes, porque se pierden.
 - La sesión queda guardada en el celular, con los tokens cifrados con el Keystore de Android. Si no hay señal al abrir la app, se muestra lo último guardado.
 - Para compilarla: `cd android` y `./gradlew assemblePruebaDebug` (o `assembleFinalRelease`).
 - Para correr las pruebas: `./gradlew testPruebaDebugUnitTest`. Con la variable `API_PRUEBA=http://127.0.0.1:5280` también prueba contra una web corriendo con la base demo, y maneja viandas, asistencia y pañol como lo haría la pantalla. **Esas pruebas cargan datos** (en días de hace 45 días o más), así que nunca hay que correrlas contra una base real.

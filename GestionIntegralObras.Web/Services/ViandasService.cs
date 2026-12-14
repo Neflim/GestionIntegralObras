@@ -39,20 +39,20 @@ namespace GestionIntegralObras.Web.Services
             await _auditoria.RegistrarAuditoriaAsync(usuarioId, "Viandas", "Inicio", "ViandasJornada", null, $"Inicio de control {turno} {fecha:dd/MM/yyyy}");
         }
 
-        public async Task RegistrarEntregaIndividualAsync(int entregaId, string estado, int usuarioId, string? observaciones)
+        public async Task RegistrarEntregaIndividualAsync(int entregaId, string estado, int usuarioId, string? observaciones, TimeSpan? hora = null)
         {
             if (!Estados.Contains(estado))
                 throw new InvalidOperationException("Estado de vianda no válido.");
             if (estado == "Incidencia" && string.IsNullOrWhiteSpace(observaciones))
                 throw new InvalidOperationException("Para reportar un problema, escriba en la nota qué pasó.");
 
-            await _repo.ActualizarEntregaAsync(entregaId, estado, usuarioId, observaciones);
+            await _repo.ActualizarEntregaAsync(entregaId, estado, usuarioId, observaciones, hora);
             await _auditoria.RegistrarAuditoriaAsync(usuarioId, "Viandas", "Entrega", "EntregaVianda", entregaId, $"Estado actualizado a {estado}");
         }
 
-        public async Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId)
+        public async Task<int> MarcarPendientesComoEntregadasAsync(int jornadaId, int usuarioId, TimeSpan? hora = null)
         {
-            var cantidad = await _repo.MarcarPendientesComoEntregadasAsync(jornadaId, usuarioId);
+            var cantidad = await _repo.MarcarPendientesComoEntregadasAsync(jornadaId, usuarioId, hora);
             await _auditoria.RegistrarAuditoriaAsync(usuarioId, "Viandas", "Entrega masiva", "ViandasJornada", jornadaId, $"{cantidad} pendientes marcadas como entregadas");
             return cantidad;
         }

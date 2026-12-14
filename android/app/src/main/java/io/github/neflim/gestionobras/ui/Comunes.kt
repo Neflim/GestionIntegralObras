@@ -333,3 +333,69 @@ fun BarraModulo(vm: ObrasViewModel, titulo: String, subtitulo: String?) {
     }
     Cargando(vm.ocupado)
 }
+
+/** Marca chiquita para lo cargado sin señal que todavía no llegó a la web. */
+@Composable
+fun MarcaSinEnviar() {
+    val c = colores
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(Iconos.Reloj, null, Modifier.size(13.dp), tint = c.ambarTexto)
+        Text("Sin enviar", color = c.ambarTexto, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private val HoraCorta = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+private val DiaYHora = java.time.format.DateTimeFormatter.ofPattern("dd/MM 'a las' HH:mm")
+
+fun horaDe(milisegundos: Long): String =
+    java.time.Instant.ofEpochMilli(milisegundos).atZone(java.time.ZoneId.systemDefault()).format(HoraCorta)
+
+fun diaYHoraDe(milisegundos: Long): String =
+    java.time.Instant.ofEpochMilli(milisegundos).atZone(java.time.ZoneId.systemDefault()).format(DiaYHora)
+
+/**
+ * Arriba de cada pantalla: si se muestra lo guardado por falta de señal, y cuántos cambios esperan para enviarse.
+ */
+@Composable
+fun EstadoEnvios(vm: ObrasViewModel) {
+    val c = colores
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        vm.sinSenalDesde?.let {
+            Aviso(
+                "Sin señal: se muestra lo guardado a las ${horaDe(it)}. Lo que cargues se manda solo cuando vuelva.",
+                TipoAviso.Advertencia,
+                etiqueta = "sin-senal",
+            )
+        }
+        val esperan = vm.cantidadSinEnviar
+        val rechazados = vm.cantidadRechazados
+        if (esperan > 0 || rechazados > 0) {
+            val forma = RoundedCornerShape(12.dp)
+            val mal = rechazados > 0
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(forma)
+                    .background(if (mal) c.rojoSuave else c.ambarSuave)
+                    .clickable(onClick = vm::irAPendientes)
+                    .testTag("ver-sin-enviar")
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(if (mal) Iconos.Alerta else Iconos.Reloj, null, Modifier.size(18.dp), tint = if (mal) c.rojoTexto else c.ambarTexto)
+                Text(
+                    listOfNotNull(
+                        esperan.takeIf { it > 0 }?.let { "$it sin enviar" },
+                        rechazados.takeIf { it > 0 }?.let { "$it no se pudieron enviar" },
+                    ).joinToString(" · "),
+                    Modifier.weight(1f),
+                    color = if (mal) c.rojoTexto else c.ambarTexto,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text("Ver", color = if (mal) c.rojoTexto else c.ambarTexto, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}

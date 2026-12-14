@@ -40,6 +40,7 @@ fun PantallaViandas(vm: ObrasViewModel) {
                 item { Opciones(turnos.map { it to it }, m.turno, m::elegirTurno, "turno") }
             }
             item { Mensajes(vm) }
+            item { EstadoEnvios(vm) }
             if (dia == null) return@Lista
 
             val jornada = dia.jornada
@@ -62,6 +63,7 @@ fun PantallaViandas(vm: ObrasViewModel) {
                 Tarjeta {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Titulo("Resumen", Modifier.weight(1f))
+                        if (jornada.sinEnviar) MarcaSinEnviar()
                         if (jornada.cerrada) EstadoChip("Día cerrado", Tono.Neutro)
                         else if (!dia.puedeEditar) EstadoChip("Solo consulta", Tono.Atencion)
                     }
@@ -137,10 +139,13 @@ private fun FilaVianda(e: EntregaVianda, editable: Boolean, alAbrir: (EntregaVia
         alTocar = if (editable) ({ alAbrir(e) }) else null,
         extra = e.observaciones,
     ) {
-        if (editable && e.estado == "Pendiente") {
-            BotonChico("Entregar", { alEntregar(e) }, "entregar-${e.id}", icono = Iconos.Listo)
-        } else {
-            EstadoChip(Etiquetas.vianda(e.estado), tonoVianda(e.estado))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (editable && e.estado == "Pendiente") {
+                BotonChico("Entregar", { alEntregar(e) }, "entregar-${e.id}", icono = Iconos.Listo)
+            } else {
+                EstadoChip(Etiquetas.vianda(e.estado), tonoVianda(e.estado))
+            }
+            if (e.sinEnviar) MarcaSinEnviar()
         }
     }
 }

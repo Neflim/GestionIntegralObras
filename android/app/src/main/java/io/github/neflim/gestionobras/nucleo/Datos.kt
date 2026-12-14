@@ -20,9 +20,19 @@ data class Jornada(
     val faltantes: Int,
     val cerrada: Boolean,
     val observaciones: String?,
+    /** Hay cambios del día (recibidas, cierre) anotados sin señal, que todavía no llegaron a la web. */
+    val sinEnviar: Boolean = false,
 )
 
-data class EntregaVianda(val id: Int, val trabajador: Trabajador, val estado: String, val hora: String?, val observaciones: String?)
+data class EntregaVianda(
+    val id: Int,
+    val trabajador: Trabajador,
+    val estado: String,
+    val hora: String?,
+    val observaciones: String?,
+    /** Cambiada sin señal: todavía no llegó a la web. */
+    val sinEnviar: Boolean = false,
+)
 
 data class TotalesViandas(val pendientes: Int, val entregadas: Int, val noCorresponde: Int, val incidencias: Int)
 
@@ -48,9 +58,14 @@ data class RegistroAsistencia(
     val entrada: String?,
     val salida: String?,
     val observaciones: String?,
+    /** Cargado sin señal: todavía no llegó a la web. Si además [id] es negativo, la web todavía no lo conoce. */
+    val sinEnviar: Boolean = false,
 ) {
     /** La web solo deja marcar la salida de quien trabajó, y una sola vez. */
     val faltaSalida get() = (estado == "Presente" || estado == "Tardanza") && salida == null
+
+    /** Para marcar la salida hace falta que la web ya tenga la entrada (si no, no hay a qué registro mandarla). */
+    val salidaPosible get() = faltaSalida && id > 0
 }
 
 data class AsistenciaDia(
@@ -76,6 +91,8 @@ data class EntregaHerramienta(
     val estadoInicial: String,
     val estado: String,
     val observaciones: String?,
+    /** Cargada o devuelta sin señal: todavía no llegó a la web. Si además [id] es negativo, es una entrega nueva. */
+    val sinEnviar: Boolean = false,
 )
 
 data class PanolLista(val puedeEditar: Boolean, val entregas: List<EntregaHerramienta>)

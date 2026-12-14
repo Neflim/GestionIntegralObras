@@ -1,8 +1,16 @@
 package io.github.neflim.gestionobras.modulos
 
+import io.github.neflim.gestionobras.nucleo.ColaEnvios
+import io.github.neflim.gestionobras.nucleo.GuardadosEnMemoria
+import io.github.neflim.gestionobras.nucleo.TextoEnMemoria
 import io.github.neflim.gestionobras.red.Api
+import io.github.neflim.gestionobras.red.Cambio
+import io.github.neflim.gestionobras.red.Cambios
 import io.github.neflim.gestionobras.red.ErrorApi
+import io.github.neflim.gestionobras.red.ResultadoCambio
 import io.github.neflim.gestionobras.red.SesionEnMemoria
+import org.json.JSONObject
+import java.net.ServerSocket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -35,12 +43,25 @@ class ModulosContraLaWebTest {
         throw AssertionError("No encontré un día libre en la base demo")
     }
 
-    /** Hace todo en el momento, como si la pantalla esperara cada respuesta. Las confirmaciones se aceptan. */
-    private inner class TareasDePrueba(usuario: String) : Tareas {
-        val api: Api = Api(direccion!!, SesionEnMemoria())
+    /**
+     * Hace todo en el momento, como si la pantalla esperara cada respuesta. Las confirmaciones se aceptan.
+     * Usa las mismas piezas que la app (Cambios, ColaEnvios) y puede «perder la señal» ([sinSenal]).
+     */
+    inner class TareasDePrueba(val usuario: String) : Tareas {
+        private val guarda = SesionEnMemoria()
+        val cola = ColaEnvios(TextoEnMemoria())
+        val guardados = GuardadosEnMemoria()
+        private val cambios = Cambios(cola)
+
+        /** true: la app apunta a un puerto donde no hay nadie, como si no hubiera señal. */
+        var sinSenal = false
+        private val sinNadie = "http://127.0.0.1:" + ServerSocket(0).use { it.localPort }
+        val api: Api get() = Api(if (sinSenal) sinNadie else direccion!!, guarda)
+
         var error: String? = null
         var aviso: String? = null
         var confirmaciones = 0
+        var desdeGuardado = false
 
         init {
             ingresar(api, usuario)
@@ -54,6 +75,35 @@ class ModulosContraLaWebTest {
                 error = e.message
             }
         }
+
+        override fun <T> leer(clave: String, ruta: String, convertir: (JSONObject) -> T, listo: (T) -> Unit) {
+            error = null
+            try {
+                val js = api.conSesion("GET", ruta, null)
+                guardados.guardar(clave, js.toString(), 0)
+                desdeGuardado = false
+                listo(convertir(js))
+            } catch (e: ErrorApi) {
+                val g = guardados.leer(clave)
+                if (e.codigo == Api.SIN_CONEXION && g != null) {
+                    desdeGuardado = true
+                    listo(convertir(JSONObject(g.json)))
+                } else {
+                    error = e.message
+                }
+            }
+        }
+
+        override fun cambiar(cambio: Cambio, listo: (Boolean) -> Unit) {
+            error = null
+            when (val r = cambios.hacer(api, cambio, usuario)) {
+                ResultadoCambio.Enviado -> listo(true)
+                is ResultadoCambio.Guardado -> listo(false)
+                is ResultadoCambio.Rechazado -> error = r.mensaje
+            }
+        }
+
+        override fun pendientesDe(vista: String) = cola.deVista(vista)
 
         override fun avisar(texto: String) {
             aviso = texto
@@ -284,5 +334,117 @@ class ModulosContraLaWebTest {
         p.empezarEntrega { abrio = true }
         assertFalse(abrio)
         assertNotNull(t.error)
+    }
+
+    // ---------- Sin señal (etapa 5) ----------
+
+    @Test
+    fun viandasSinSenal() {
+        val t = TareasDePrueba("viandas")
+        diaDePrueba = buscarDia(t.api) { d -> t.api.conSesion("GET", "/api/viandas?fecha=$d&turno=Almuerzo", null).isNull("jornada") }
+        val m = ModuloViandas(t)
+        m.cargar()
+        m.iniciar() // con señal: iniciar necesita la web; de paso queda guardado
+        val (a, b) = m.dia!!.entregas.filter { it.estado == "Pendiente" }.take(2)
+
+        t.sinSenal = true
+        m.cargar()
+        assertTrue("Sin señal muestra lo guardado", t.desdeGuardado)
+        m.entregar(a)
+        m.marcar(b, "Incidencia", "Llegó fría")
+        m.recibidas = "5"
+        m.guardarRecibidas()
+        assertNull(t.error)
+        assertEquals(3, t.cola.pendientes().size)
+        val va = m.dia!!.entregas.first { it.id == a.id }
+        assertEquals("Entregada", va.estado)
+        assertTrue(va.sinEnviar)
+        assertEquals(5, m.dia!!.jornada!!.recibidas)
+
+        // Iniciar otro día sin señal no se puede: lo dice claro
+        t.sinSenal = true
+        m.iniciar()
+        assertTrue(t.error!!.contains("No se pudo conectar"))
+
+        // Vuelve la señal
+        t.sinSenal = false
+        val r = io.github.neflim.gestionobras.red.enviarPendientes(t.api, t.cola, "viandas")
+        assertEquals(3, r.enviados)
+        assertEquals(0, r.rechazados)
+        m.cargar()
+        val ea = m.dia!!.entregas.first { it.id == a.id }
+        assertEquals("Entregada", ea.estado)
+        assertEquals("Queda la hora en que se marcó en el celular", "08:00", ea.hora)
+        assertFalse(ea.sinEnviar)
+        assertEquals("Llegó fría", m.dia!!.entregas.first { it.id == b.id }.observaciones)
+        assertEquals(5, m.dia!!.jornada!!.recibidas)
+    }
+
+    @Test
+    fun asistenciaSinSenal() {
+        val t = TareasDePrueba("personal")
+        diaDePrueba = buscarDia(t.api) { d ->
+            t.api.conSesion("GET", "/api/asistencia?fecha=$d", null).run { getJSONArray("registros").length() == 0 && getJSONArray("sinCargar").length() >= 2 }
+        }
+        val m = ModuloAsistencia(t)
+        m.cargar()
+        val (uno, dos) = m.dia!!.sinCargar.take(2)
+
+        t.sinSenal = true
+        m.presente(uno)
+        m.abrirEntrada(dos)
+        m.estado = "Tardanza"
+        m.hora = "09:15"
+        m.guardarEntrada()
+        val r1 = m.dia!!.registros.first { it.trabajador.id == uno.id }
+        assertTrue(r1.sinEnviar && r1.id < 0)
+        assertFalse("La salida se marca cuando la entrada llegó a la web", r1.salidaPosible)
+        assertFalse(m.dia!!.sinCargar.any { it.id == uno.id || it.id == dos.id })
+
+        t.sinSenal = false
+        assertEquals(2, io.github.neflim.gestionobras.red.enviarPendientes(t.api, t.cola, "personal").enviados)
+        m.cargar()
+        val e1 = m.dia!!.registros.first { it.trabajador.id == uno.id }
+        assertEquals("08:00", e1.entrada)
+        assertTrue(e1.id > 0 && e1.salidaPosible)
+        assertEquals("09:15", m.dia!!.registros.first { it.trabajador.id == dos.id }.entrada)
+    }
+
+    @Test
+    fun panolSinSenalSinDuplicar() {
+        val t = TareasDePrueba("panol")
+        val m = ModuloPanol(t) {}
+        m.cargar()
+        m.empezarEntrega {}
+        val h = m.opciones!!.herramientas.first { it.disponible >= 2 }
+        val quien = m.opciones!!.trabajadores.first()
+        val marca = "Sin señal " + java.util.UUID.randomUUID().toString().take(8)
+
+        t.sinSenal = true
+        var abrio = false
+        m.empezarEntrega { abrio = true }
+        assertTrue("Sin señal la entrega usa la última lista guardada", abrio && t.desdeGuardado)
+        m.elegirHerramienta(m.opciones!!.herramientas.first { it.id == h.id })
+        m.elegirTrabajador(quien)
+        m.cantidad = 1
+        m.nota = marca
+        m.registrarEntrega()
+        assertNull(t.error)
+        val temporal = m.lista!!.entregas.first()
+        assertTrue(temporal.id < 0 && temporal.sinEnviar)
+        assertEquals(h.nombre, temporal.herramientaNombre)
+        assertEquals("No ofrece más de lo que hay", h.disponible - 1, m.opciones!!.herramientas.first { it.id == h.id }.disponible)
+
+        // La web lo recibe, pero la respuesta se pierde (se cortó la señal en ese momento)
+        val envio = t.cola.todos().single()
+        t.sinSenal = false
+        t.api.conSesion(envio.metodo, envio.ruta, envio.cuerpoJson(), envio.id)
+        // El celular lo sigue teniendo pendiente y lo reenvía con el mismo código
+        assertEquals(1, io.github.neflim.gestionobras.red.enviarPendientes(t.api, t.cola, "panol").enviados)
+        assertTrue(t.cola.todos().isEmpty())
+        m.cambiarVista(true)
+        assertEquals("La entrega quedó cargada una sola vez", 1, m.lista!!.entregas.count { it.observaciones == marca })
+        m.empezarEntrega {}
+        assertEquals("El stock bajó una sola vez", h.disponible - 1, m.opciones!!.herramientas.firstOrNull { it.id == h.id }?.disponible ?: 0)
     }
 }

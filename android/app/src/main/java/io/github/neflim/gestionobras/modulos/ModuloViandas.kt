@@ -4,10 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.neflim.gestionobras.nucleo.EntregaVianda
+import io.github.neflim.gestionobras.nucleo.Etiquetas
 import io.github.neflim.gestionobras.nucleo.ViandasDia
 import io.github.neflim.gestionobras.nucleo.coincide
 import io.github.neflim.gestionobras.nucleo.leerViandasDia
-import io.github.neflim.gestionobras.red.Api
+import io.github.neflim.gestionobras.nucleo.superponerViandas
+import io.github.neflim.gestionobras.red.Cambio
 import org.json.JSONObject
 import java.net.URLEncoder
 
@@ -17,6 +19,11 @@ class ModuloViandas(private val t: Tareas) {
         private set
     var turno by mutableStateOf("Almuerzo")
         private set
+
+    /** Lo último que mandó la web (o lo guardado, sin señal). */
+    private var base: ViandasDia? = null
+
+    /** Lo que se ve: [base] con los cambios sin enviar encima. */
     var dia by mutableStateOf<ViandasDia?>(null)
         private set
 
@@ -38,23 +45,31 @@ class ModuloViandas(private val t: Tareas) {
 
     val esHoy get() = fecha == t.hoy()
 
-    private fun leerDia(api: Api) = leerViandasDia(
-        api.conSesion("GET", "/api/viandas?fecha=$fecha&turno=${URLEncoder.encode(turno, "UTF-8")}", null),
-    )
+    /** La clave de esta pantalla, para lo guardado y lo sin enviar. */
+    private val vista get() = "viandas:$fecha:$turno"
+
+    private val ruta get() = "/api/viandas?fecha=$fecha&turno=${URLEncoder.encode(turno, "UTF-8")}"
 
     private fun mostrar(nuevo: ViandasDia) {
-        dia = nuevo
+        base = nuevo
         // La web corrige el turno si no se usa en esta obra (por defecto solo Almuerzo)
         turno = nuevo.turno
-        recibidas = nuevo.jornada?.recibidas?.toString() ?: ""
+        refrescar()
+        recibidas = dia?.jornada?.recibidas?.toString() ?: ""
     }
 
-    fun cargar() = t.pedir(::leerDia, ::mostrar)
+    /** Vuelve a poner encima los cambios sin enviar (se llama cuando cambia la lista de pendientes). */
+    fun refrescar() {
+        dia = base?.let { superponerViandas(it, t.pendientesDe(vista)) }
+    }
+
+    fun cargar() = t.leer(vista, ruta, ::leerViandasDia, ::mostrar)
 
     /** Al salir: nada del usuario anterior queda a la vista. */
     fun reiniciar() {
         fecha = t.hoy()
         turno = "Almuerzo"
+        base = null
         dia = null
         busqueda = ""
         filtro = null
@@ -83,11 +98,13 @@ class ModuloViandas(private val t: Tareas) {
         cargar()
     }
 
+    /** Iniciar necesita señal: la lista de trabajadores la arma la web. */
     fun iniciar() = t.pedir({ api ->
         leerViandasDia(api.conSesion("POST", "/api/viandas/iniciar", JSONObject().put("fecha", fecha.toString()).put("turno", turno)))
     }) {
         mostrar(it)
         t.avisar("Control de $turno iniciado: ${it.entregas.size} trabajador(es).")
+        cargar() // así queda guardado para usarlo sin señal
     }
 
     fun abrir(entrega: EntregaVianda) {
@@ -99,6 +116,9 @@ class ModuloViandas(private val t: Tareas) {
         elegida = null
     }
 
+    /** Después de un cambio: si llegó a la web, se vuelve a leer; si quedó guardado, se muestra encima. */
+    private fun despues(enviado: Boolean) = if (enviado) cargar() else refrescar()
+
     /** El botón rápido de cada fila: entregada, sin tocar la nota que tenía. */
     fun entregar(entrega: EntregaVianda) = marcar(entrega, "Entregada", entrega.observaciones)
 
@@ -108,12 +128,16 @@ class ModuloViandas(private val t: Tareas) {
             t.mostrarError("Para reportar un problema, escribí en la nota qué pasó.")
             return
         }
-        t.pedir({ api ->
-            api.conSesion("POST", "/api/viandas/entregas/${entrega.id}", JSONObject().put("estado", estado).put("observaciones", limpia ?: JSONObject.NULL))
-            leerDia(api)
-        }) {
+        val cuerpo = JSONObject()
+            .put("estado", estado)
+            .put("observaciones", limpia ?: JSONObject.NULL)
+            // La hora en que se marcó acá: si se manda más tarde, la web guarda esta
+            .put("hora", t.ahora().enTexto())
+        t.cambiar(
+            Cambio("POST", "/api/viandas/entregas/${entrega.id}", cuerpo, "Vianda: ${Etiquetas.vianda(estado)} · ${entrega.trabajador.nombre}", vista),
+        ) {
             elegida = null
-            mostrar(it)
+            despues(it)
         }
     }
 
@@ -124,11 +148,10 @@ class ModuloViandas(private val t: Tareas) {
             t.mostrarError("La cantidad de viandas recibidas tiene que ser un número entre 0 y 10000.")
             return
         }
-        t.pedir({ api ->
-            api.conSesion("POST", "/api/viandas/jornadas/${jornada.id}/recibidas", JSONObject().put("recibidas", cantidad))
-            leerDia(api)
-        }) {
-            mostrar(it)
+        t.cambiar(
+            Cambio("POST", "/api/viandas/jornadas/${jornada.id}/recibidas", JSONObject().put("recibidas", cantidad), "Viandas recibidas: $cantidad", vista),
+        ) {
+            despues(it)
             t.avisar("Viandas recibidas: $cantidad.")
         }
     }
@@ -136,18 +159,17 @@ class ModuloViandas(private val t: Tareas) {
     fun marcarPendientes() {
         val d = dia ?: return
         val jornada = d.jornada ?: return
+        val cuantas = d.totales.pendientes
         t.confirmar(
-            Confirmacion(
-                "Marcar pendientes",
-                "Las ${d.totales.pendientes} vianda(s) pendientes van a quedar como entregadas.",
-                "Marcar entregadas",
-            ) {
-                t.pedir({ api ->
-                    val r = api.conSesion("POST", "/api/viandas/jornadas/${jornada.id}/marcar-pendientes", JSONObject())
-                    r.optString("mensaje") to leerDia(api)
-                }) { (mensaje, nuevo) ->
-                    mostrar(nuevo)
-                    t.avisar(mensaje)
+            Confirmacion("Marcar pendientes", "Las $cuantas vianda(s) pendientes van a quedar como entregadas.", "Marcar entregadas") {
+                t.cambiar(
+                    Cambio(
+                        "POST", "/api/viandas/jornadas/${jornada.id}/marcar-pendientes",
+                        JSONObject().put("hora", t.ahora().enTexto()), "Pendientes marcadas como entregadas ($cuantas)", vista,
+                    ),
+                ) {
+                    despues(it)
+                    t.avisar("$cuantas vianda(s) marcadas como entregadas.")
                 }
             },
         )
@@ -161,11 +183,8 @@ class ModuloViandas(private val t: Tareas) {
                 "Después de cerrarlo no se puede cambiar nada desde el celular. Solo un administrador lo puede reabrir desde la web.",
                 "Cerrar el día",
             ) {
-                t.pedir({ api ->
-                    api.conSesion("POST", "/api/viandas/jornadas/${jornada.id}/cerrar", JSONObject())
-                    leerDia(api)
-                }) {
-                    mostrar(it)
+                t.cambiar(Cambio("POST", "/api/viandas/jornadas/${jornada.id}/cerrar", JSONObject(), "Cerrar el día de viandas ($fecha)", vista)) {
+                    despues(it)
                     t.avisar("Día cerrado.")
                 }
             },

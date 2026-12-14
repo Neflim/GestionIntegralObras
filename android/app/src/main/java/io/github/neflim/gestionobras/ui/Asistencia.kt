@@ -32,6 +32,7 @@ fun PantallaAsistencia(vm: ObrasViewModel) {
         Lista {
             item { SelectorFecha(m.fecha, m.esHoy, m::moverDia, m::irAHoy) }
             item { Mensajes(vm) }
+            item { EstadoEnvios(vm) }
             if (dia == null) return@Lista
 
             item {
@@ -97,7 +98,9 @@ private fun FilaRegistro(r: RegistroAsistencia, editable: Boolean, alSalida: (Re
     ) {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             EstadoChip(r.estado, tonoAsistencia(r.estado))
-            if (editable && r.faltaSalida) BotonChico("Salida", { alSalida(r) }, "salida-${r.id}", principal = false, icono = Iconos.Salir)
+            if (r.sinEnviar) MarcaSinEnviar()
+            // Una entrada cargada sin señal todavía no está en la web: la salida se marca cuando llegue
+            if (editable && r.salidaPosible) BotonChico("Salida", { alSalida(r) }, "salida-${r.id}", principal = false, icono = Iconos.Salir)
         }
     }
 }
