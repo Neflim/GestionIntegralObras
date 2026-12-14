@@ -155,17 +155,18 @@ fun Campo(
     clave: Boolean = false,
     ultimo: Boolean = false,
     alTerminar: (() -> Unit)? = null,
+    sinTitulo: Boolean = false,
 ) {
     val c = colores
     val foco = LocalFocusManager.current
     val forma = RoundedCornerShape(10.dp)
     var mostrar by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(titulo, color = c.texto, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        if (!sinTitulo) Text(titulo, color = c.texto, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         BasicTextField(
             value = valor,
             onValueChange = alCambiar,
-            modifier = Modifier.fillMaxWidth().testTag(etiqueta).semantics { contentDescription = titulo },
+            modifier = Modifier.fillMaxWidth().testTag(etiqueta).semantics { contentDescription = titulo.ifEmpty { ayuda } },
             singleLine = true,
             textStyle = TextStyle(color = c.texto, fontSize = 16.sp),
             cursorBrush = SolidColor(c.primario),

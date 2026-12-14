@@ -8,6 +8,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import io.github.neflim.gestionobras.modulos.Confirmacion
+import io.github.neflim.gestionobras.modulos.ModuloAsistencia
+import io.github.neflim.gestionobras.modulos.ModuloPanol
+import io.github.neflim.gestionobras.modulos.ModuloViandas
+import io.github.neflim.gestionobras.modulos.Tareas
 import io.github.neflim.gestionobras.nucleo.Direccion
 import io.github.neflim.gestionobras.nucleo.Usuario
 import io.github.neflim.gestionobras.red.AlmacenSesion
@@ -15,16 +20,18 @@ import io.github.neflim.gestionobras.red.Api
 import io.github.neflim.gestionobras.red.ErrorApi
 import io.github.neflim.gestionobras.red.GuardaSesion
 import io.github.neflim.gestionobras.ui.ModoTema
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.concurrent.thread
 
-enum class Pantalla { Servidor, Ingreso, CambiarClave, Inicio, Ajustes }
+enum class Pantalla { Servidor, Ingreso, CambiarClave, Inicio, Ajustes, Viandas, Asistencia, Panol, NuevaEntrega }
 
 /** Las partes de la obra que se manejan desde el celular. */
 enum class Modulo(val nombre: String) { Viandas("Viandas"), Asistencia("Asistencia"), Panol("Pañol") }
 
 class ObrasViewModel(app: Application) : AndroidViewModel(app) {
     private val preferencias = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
-    private val guarda: GuardaSesion = AlmacenSesion(app)
+    private val guarda: GuardaSesion = guardaParaPruebas ?: AlmacenSesion(app)
 
     /** Todo lo que vuelve de la red se pasa a este hilo antes de tocar la pantalla. */
     private val principal = Handler(Looper.getMainLooper())
@@ -67,6 +74,30 @@ class ObrasViewModel(app: Application) : AndroidViewModel(app) {
     var claveNueva by mutableStateOf("")
     var claveRepetida by mutableStateOf("")
 
+    /** Pregunta abierta antes de algo que no se deshace fácil (cerrar el día, marcar a todos). */
+    var confirmacion by mutableStateOf<Confirmacion?>(null)
+        private set
+
+    private val tareas = object : Tareas {
+        override fun <T> pedir(trabajo: (Api) -> T, listo: (T) -> Unit) = enSegundoPlano({ trabajo(api()) }, listo)
+        override fun avisar(texto: String) {
+            aviso = texto
+        }
+        override fun mostrarError(texto: String) {
+            aviso = null
+            error = texto
+        }
+        override fun confirmar(confirmacion: Confirmacion) {
+            this@ObrasViewModel.confirmacion = confirmacion
+        }
+        override fun hoy(): LocalDate = LocalDate.now()
+        override fun ahora(): LocalTime = LocalTime.now()
+    }
+
+    val viandas = ModuloViandas(tareas)
+    val asistencia = ModuloAsistencia(tareas)
+    val panol = ModuloPanol(tareas) { pantalla = Pantalla.Panol }
+
     init {
         val guardada = guarda.leer()
         when {
@@ -99,6 +130,7 @@ class ObrasViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun mostrarError(e: Throwable) {
         if (e is ErrorApi && e.codigo == Api.SESION_VENCIDA && pantalla != Pantalla.Ingreso) {
+            olvidarDatos()
             usuario = null
             campoClave = ""
             pantalla = Pantalla.Ingreso
@@ -127,6 +159,7 @@ class ObrasViewModel(app: Application) : AndroidViewModel(app) {
             if (cambio || usuario == null) {
                 // Otro servidor: la sesión del anterior no sirve
                 guarda.guardar(null)
+                olvidarDatos()
                 usuario = null
                 pantalla = Pantalla.Ingreso
             } else {
@@ -204,8 +237,17 @@ class ObrasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Nada de lo cargado por el usuario anterior queda a la vista. */
+    private fun olvidarDatos() {
+        viandas.reiniciar()
+        asistencia.reiniciar()
+        panol.reiniciar()
+        confirmacion = null
+    }
+
     fun salir() {
         guarda.guardar(null)
+        olvidarDatos()
         usuario = null
         campoClave = ""
         claveActual = ""
@@ -218,8 +260,36 @@ class ObrasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun abrir(modulo: Modulo) {
         error = null
-        // Las pantallas de cada parte llegan en la próxima versión (etapa 4)
-        aviso = "${modulo.nombre} llega en la próxima versión de la app."
+        aviso = null
+        pantalla = when (modulo) {
+            Modulo.Viandas -> Pantalla.Viandas.also { viandas.cargar() }
+            Modulo.Asistencia -> Pantalla.Asistencia.also { asistencia.cargar() }
+            Modulo.Panol -> Pantalla.Panol.also { panol.cargar() }
+        }
+    }
+
+    /** Vuelve a pedir los datos de la pantalla actual. */
+    fun recargar() {
+        error = null
+        when (pantalla) {
+            Pantalla.Viandas -> viandas.cargar()
+            Pantalla.Asistencia -> asistencia.cargar()
+            Pantalla.Panol -> panol.cargar()
+            Pantalla.Inicio -> actualizarUsuario()
+            else -> {}
+        }
+    }
+
+    fun irANuevaEntrega() {
+        error = null
+        aviso = null
+        panol.empezarEntrega { pantalla = Pantalla.NuevaEntrega }
+    }
+
+    fun responderConfirmacion(si: Boolean) {
+        val pendiente = confirmacion ?: return
+        confirmacion = null
+        if (si) pendiente.accion()
     }
 
     /** Cambiar la contraseña por gusto, desde Ajustes. */
@@ -246,7 +316,7 @@ class ObrasViewModel(app: Application) : AndroidViewModel(app) {
     /** Si el botón «atrás» del celular lleva a otra pantalla de la app (si no, la cierra). */
     val puedeVolver: Boolean
         get() = when (pantalla) {
-            Pantalla.Ajustes -> true
+            Pantalla.Ajustes, Pantalla.Viandas, Pantalla.Asistencia, Pantalla.Panol, Pantalla.NuevaEntrega -> true
             Pantalla.Servidor -> direccion != null
             Pantalla.CambiarClave -> usuario?.debeCambiarClave == false
             else -> false
@@ -254,12 +324,36 @@ class ObrasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun volver() {
         error = null
+        aviso = null
+        // Primero se cierra lo que esté abierto encima de la pantalla
+        when {
+            confirmacion != null -> {
+                confirmacion = null
+                return
+            }
+            pantalla == Pantalla.NuevaEntrega && panol.eligiendo != null -> {
+                panol.elegir(null)
+                return
+            }
+            viandas.elegida != null || asistencia.paraEntrada != null || asistencia.paraSalida != null || panol.paraDevolver != null -> {
+                viandas.cerrarDialogo()
+                asistencia.cerrarDialogo()
+                panol.cerrarDialogo()
+                return
+            }
+        }
         pantalla = when (pantalla) {
-            Pantalla.Ajustes -> Pantalla.Inicio
+            Pantalla.Ajustes, Pantalla.Viandas, Pantalla.Asistencia, Pantalla.Panol -> Pantalla.Inicio
+            Pantalla.NuevaEntrega -> Pantalla.Panol
             Pantalla.CambiarClave -> Pantalla.Ajustes
             Pantalla.Servidor -> if (usuario != null) Pantalla.Ajustes else Pantalla.Ingreso
             else -> pantalla
         }
+    }
+
+    companion object {
+        /** Solo para las pruebas en la PC: ahí no existe el Keystore de Android, la sesión queda en memoria. */
+        internal var guardaParaPruebas: GuardaSesion? = null
     }
 
     /** Solo para las capturas de prueba: muestra una pantalla con un usuario inventado. */

@@ -1,0 +1,192 @@
+{
+ "viandas": {
+  "fecha": "2026-12-13",
+  "turno": "Almuerzo",
+  "turnos": [
+   "Desayuno",
+   "Almuerzo",
+   "Merienda",
+   "Cena"
+  ],
+  "puedeEditar": true,
+  "jornada": {
+   "id": 2,
+   "recibidas": 10,
+   "entregadas": 3,
+   "sobrantes": 7,
+   "faltantes": 0,
+   "cerrada": false,
+   "observaciones": "Entrega en curso"
+  },
+  "entregas": [
+   {
+    "id": 16,
+    "trabajador": {
+     "id": 6,
+     "nombre": "Demostración, Carla",
+     "legajo": "LEG-006",
+     "sector": "Obra"
+    },
+    "estado": "Entregada",
+    "hora": "12:16",
+    "observaciones": null
+   },
+   {
+    "id": 12,
+    "trabajador": {
+     "id": 2,
+     "nombre": "Ejemplo, Miguel",
+     "legajo": "LEG-002",
+     "sector": "Construcción"
+    },
+    "estado": "Incidencia",
+    "hora": null,
+    "observaciones": "Llegó fría"
+   },
+   {
+    "id": 13,
+    "trabajador": {
+     "id": 3,
+     "nombre": "Ficticio, Lucas",
+     "legajo": "LEG-003",
+     "sector": "Mantenimiento"
+    },
+    "estado": "Pendiente",
+    "hora": null,
+    "observaciones": null
+   }
+  ],
+  "totales": {
+   "pendientes": 4,
+   "entregadas": 3,
+   "noCorresponde": 1,
+   "incidencias": 2
+  }
+ },
+ "asistencia": {
+  "fecha": "2026-12-13",
+  "puedeEditar": true,
+  "estados": [
+   "Presente",
+   "Tardanza",
+   "Ausente",
+   "Justificado"
+  ],
+  "registros": [
+   {
+    "id": 26,
+    "trabajador": {
+     "id": 6,
+     "nombre": "Demostración, Carla",
+     "legajo": "LEG-006",
+     "sector": "Obra"
+    },
+    "estado": "Presente",
+    "entrada": "06:55",
+    "salida": null,
+    "observaciones": null
+   },
+   {
+    "id": 22,
+    "trabajador": {
+     "id": 2,
+     "nombre": "Ejemplo, Miguel",
+     "legajo": "LEG-002",
+     "sector": "Construcción"
+    },
+    "estado": "Presente",
+    "entrada": "07:05",
+    "salida": null,
+    "observaciones": null
+   }
+  ],
+  "sinCargar": []
+ },
+ "panol": {
+  "puedeEditar": true,
+  "entregas": [
+   {
+    "id": 2,
+    "herramientaCodigo": "HER-002",
+    "herramientaNombre": "Taladro Percutor 850W",
+    "trabajador": {
+     "id": 1,
+     "nombre": "Pruebas, Juan",
+     "legajo": "",
+     "sector": ""
+    },
+    "obra": "Refacción Escuela de Ejemplo",
+    "cantidad": 1,
+    "devuelta": 0,
+    "pendiente": 1,
+    "fechaHora": "2026-12-13 08:00",
+    "estadoInicial": "Buen estado",
+    "estado": "Pendiente",
+    "observaciones": "Fijación de soportes"
+   },
+   {
+    "id": 1,
+    "herramientaCodigo": "HER-001",
+    "herramientaNombre": "Martillo Galponero 20oz",
+    "trabajador": {
+     "id": 2,
+     "nombre": "Ejemplo, Miguel",
+     "legajo": "",
+     "sector": ""
+    },
+    "obra": "Red Cloacal Barrio Norte",
+    "cantidad": 2,
+    "devuelta": 0,
+    "pendiente": 2,
+    "fechaHora": "2026-12-12 08:00",
+    "estadoInicial": "Buen estado",
+    "estado": "Pendiente",
+    "observaciones": "Armado de encofrado"
+   }
+  ]
+ },
+ "opciones": {
+  "herramientas": [
+   {
+    "id": 3,
+    "codigo": "HER-003",
+    "nombre": "Amoladora Angular 4 1/2\"",
+    "categoria": "Herramientas Eléctricas",
+    "disponible": 4
+   },
+   {
+    "id": 5,
+    "codigo": "HER-005",
+    "nombre": "Llave Stillson 14\"",
+    "categoria": "Herramientas de Plomería",
+    "disponible": 7
+   }
+  ],
+  "trabajadores": [
+   {
+    "id": 6,
+    "nombre": "Demostración, Carla",
+    "legajo": "LEG-006",
+    "sector": "Obra"
+   },
+   {
+    "id": 2,
+    "nombre": "Ejemplo, Miguel",
+    "legajo": "LEG-002",
+    "sector": "Construcción"
+   }
+  ],
+  "obras": [
+   {
+    "id": 2,
+    "codigo": "OBR-2026-02",
+    "nombre": "Refacción Escuela de Ejemplo"
+   },
+   {
+    "id": 1,
+    "codigo": "OBR-2026-01",
+    "nombre": "Red Cloacal Barrio Norte"
+   }
+  ]
+ }
+}

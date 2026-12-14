@@ -148,4 +148,61 @@ object Iconos {
         "check",
         "M20 6 9 17l-5-5",
     )
+    val Buscar = icono(
+        "search",
+        "m21 21-4.34-4.34",
+        "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+    )
+    val Anterior = icono(
+        "chevron-left",
+        "m15 18-6-6 6-6",
+    )
+    val Siguiente = icono(
+        "chevron-right",
+        "m9 18 6-6-6-6",
+    )
+    val Calendario = icono(
+        "calendar",
+        "M8 2v3",
+        "M16 2v3",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z",
+        "M3 9h18",
+    )
+    val Mas = icono(
+        "plus",
+        "M5 12h14",
+        "M12 5v14",
+    )
+    val Menos = icono(
+        "minus",
+        "M5 12h14",
+    )
+    val Devolver = icono(
+        "undo-2",
+        "M9 14 4 9l5-5",
+        "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11",
+    )
+    val Reloj = icono(
+        "clock",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",
+        "M12 6v6l4 2",
+    )
+    val Cerrar = icono(
+        "x",
+        "M18 6 6 18",
+        "m6 6 12 12",
+    )
+    val Hecho = icono(
+        "circle-check",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",
+        "m16 9-5.5 5.5L8 12",
+    )
+    val Lista = icono(
+        "list-checks",
+        "M13 5h8",
+        "M13 12h8",
+        "M13 19h8",
+        "m3 17 2 2 4-4",
+        "m3 7 2 2 4-4",
+    )
 }

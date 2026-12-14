@@ -28,6 +28,11 @@ fun App(vm: ObrasViewModel) {
             Pantalla.CambiarClave -> PantallaCambiarClave(vm)
             Pantalla.Inicio -> PantallaInicio(vm)
             Pantalla.Ajustes -> PantallaAjustes(vm)
+            Pantalla.Viandas -> PantallaViandas(vm)
+            Pantalla.Asistencia -> PantallaAsistencia(vm)
+            Pantalla.Panol -> PantallaPanol(vm)
+            Pantalla.NuevaEntrega -> PantallaNuevaEntrega(vm)
         }
+        vm.confirmacion?.let { DialogoConfirmacion(it, vm::responderConfirmacion) }
     }
 }

@@ -137,10 +137,14 @@ Hay dos versiones, que se pueden tener instaladas a la vez:
 | **final** | Gestión Obras, ícono azul | La web hosteada, solo por https |
 
 - Se ingresa con el mismo usuario y contraseña de la web. El menú muestra solo lo que permite el rol de cada usuario.
+- **Viandas:** se elige el día y el turno, se inicia el control, se marca a cada trabajador (con un botón rápido «Entregar» o eligiendo el estado y una nota), se cargan las viandas recibidas, se marcan todas las pendientes y se cierra el día. Reabrir un día queda en la web.
+- **Asistencia:** muestra a quiénes falta cargar y a quiénes ya se cargó. Permite registrar presente con la hora del celular en un toque, o tardanza, ausente o justificado; también presentes a todos y la salida. Corregir o borrar queda en la web.
+- **Pañol:** muestra las herramientas sin devolver (o todas), registra devoluciones totales o parciales (en buen estado, dañada o perdida) y entregas nuevas, eligiendo herramienta, persona y obra con un buscador.
+- Cada parte respeta el rol: el supervisor ve todo con la etiqueta «Solo consulta» y sin botones para cargar. Lo que no se puede deshacer fácil (cerrar el día, presentes a todos) pide confirmación.
 - La sesión queda guardada en el celular, con los tokens cifrados con el Keystore de Android. Si no hay señal al abrir la app, se muestra lo último guardado.
 - Para compilarla: `cd android` y `./gradlew assemblePruebaDebug` (o `assembleFinalRelease`).
-- Para correr las pruebas: `./gradlew testPruebaDebugUnitTest`. Con la variable `API_PRUEBA=http://127.0.0.1:5280` también prueba contra una web corriendo con la base demo.
-- Para sacar capturas de las pantallas sin emulador: `./gradlew testPruebaDebugUnitTest -Pcapturas`. Quedan en `android/app/build/capturas/`.
+- Para correr las pruebas: `./gradlew testPruebaDebugUnitTest`. Con la variable `API_PRUEBA=http://127.0.0.1:5280` también prueba contra una web corriendo con la base demo, y maneja viandas, asistencia y pañol como lo haría la pantalla. **Esas pruebas cargan datos** (en días de hace 45 días o más), así que nunca hay que correrlas contra una base real.
+- Para sacar capturas de las pantallas sin emulador: `./gradlew testPruebaDebugUnitTest -Pcapturas`. Quedan en `android/app/build/capturas/`. Con `API_PRUEBA` también saca las de viandas, asistencia y pañol con datos de la base demo.
 
 La firma usa la misma clave que Cuentas Claras, con los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` y `ANDROID_KEY_ALIAS` (alias `cuentasclaras`). Sin esos secretos, el APK se firma con una clave temporal.
 

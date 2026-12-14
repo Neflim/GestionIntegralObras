@@ -21,11 +21,18 @@ class ApiContraLaWebTest {
         val api = Api(direccion!!, guarda)
         api.comprobar()
 
-        val clave = System.getenv("API_PRUEBA_CLAVE") ?: "Admin123!"
-        var sesion = api.ingresar("supervisor", clave)
-        if (sesion.usuario.debeCambiarClave) {
-            // Base demo recién creada: se cambia la contraseña inicial, como haría la app
-            sesion = api.cambiarClave(clave, "Prueba-App-2026")
+        // La contraseña puede ser la inicial o la que dejaron otras pruebas
+        // Primero la más probable: cada intento fallido cuenta para el bloqueo de la web (5 en 15 minutos)
+        val probadas = listOfNotNull(System.getenv("API_PRUEBA_CLAVE"), "Prueba-Api-2026", "Prueba-App-2026", "Admin123!").distinct()
+        val sesion = probadas.firstNotNullOf { clave ->
+            try {
+                val s = api.ingresar("supervisor", clave)
+                // Base demo recién creada: se cambia la contraseña inicial, como haría la app
+                if (s.usuario.debeCambiarClave) api.cambiarClave(clave, "Prueba-App-2026") else s
+            } catch (e: ErrorApi) {
+                if (e.codigo != "clave_incorrecta") throw e
+                null
+            }
         }
         assertFalse(sesion.usuario.debeCambiarClave)
         assertEquals("Supervisor", sesion.usuario.rol)
