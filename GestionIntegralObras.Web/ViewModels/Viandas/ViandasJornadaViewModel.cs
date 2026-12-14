@@ -1,10 +1,12 @@
+using GestionIntegralObras.Web.Helpers;
 using GestionIntegralObras.Web.Models.Viandas;
 
 namespace GestionIntegralObras.Web.ViewModels.Viandas
 {
     public class ViandasJornadaViewModel
     {
-        public static readonly string[] Turnos = { "Desayuno", "Almuerzo", "Merienda", "Cena" };
+        /// <summary>Los turnos activos en esta obra (appsettings.json, "Viandas:Turnos"). Por defecto, solo Almuerzo.</summary>
+        public static string[] Turnos => TurnosViandas.Activos;
 
         public DateTime Fecha { get; set; } = DateTime.Today;
         public string Turno { get; set; } = "Almuerzo";

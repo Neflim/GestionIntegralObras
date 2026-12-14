@@ -78,6 +78,6 @@ namespace GestionIntegralObras.Web.Services
         }
 
         private static string ValidarTurno(string? turno)
-            => ViandasJornadaViewModel.Turnos.Contains(turno) ? turno! : "Almuerzo";
+            => ViandasJornadaViewModel.Turnos.Contains(turno) ? turno! : ViandasJornadaViewModel.Turnos[0];
     }
 }

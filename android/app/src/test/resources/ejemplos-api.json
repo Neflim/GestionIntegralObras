@@ -3,10 +3,7 @@
   "fecha": "2026-12-13",
   "turno": "Almuerzo",
   "turnos": [
-   "Desayuno",
-   "Almuerzo",
-   "Merienda",
-   "Cena"
+   "Almuerzo"
   ],
   "puedeEditar": true,
   "jornada": {

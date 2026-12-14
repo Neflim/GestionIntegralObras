@@ -116,8 +116,12 @@ class CapturasModulosTest {
         mostrar(Claro)
         vm.abrir(Modulo.Viandas)
         esperar()
-        vm.viandas.elegirTurno("Cena")
-        esperar()
+        // Para atrás hasta un día que todavía no empezó
+        var vueltas = 0
+        while (vm.viandas.dia?.jornada != null && vueltas++ < 90) {
+            vm.viandas.moverDia(-1)
+            esperar()
+        }
         foto("6-viandas-sin-empezar")
     }
 

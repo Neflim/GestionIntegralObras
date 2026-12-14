@@ -16,7 +16,7 @@ class DatosTest {
     fun viandas() {
         val d = leerViandasDia(ejemplos.getJSONObject("viandas"))
         assertEquals("Almuerzo", d.turno)
-        assertEquals(listOf("Desayuno", "Almuerzo", "Merienda", "Cena"), d.turnos)
+        assertEquals(listOf("Almuerzo"), d.turnos)
         assertTrue(d.puedeEditar)
         assertTrue(d.editable)
         val j = d.jornada!!

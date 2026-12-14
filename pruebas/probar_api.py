@@ -164,23 +164,30 @@ esperar("permisos del responsable de viandas", p["verViandas"] and p["editarVian
 
 # ---------------- Viandas ----------------
 
-turno = None
-for t in ("Cena", "Merienda", "Desayuno", "Almuerzo"):
-    c, js = pedir("GET", f"/api/viandas?fecha={HOY.isoformat()}&turno={t}", token=viandas)
-    if c == 200 and js["jornada"] is None:
-        turno = t
-        break
-esperar("hay un turno de hoy sin empezar para probar", turno is not None)
+c, js = pedir("GET", f"/api/viandas?fecha={HOY.isoformat()}", token=viandas)
+esperar("solo el turno Almuerzo (appsettings.json)", c == 200 and js["turnos"] == ["Almuerzo"] and js["turno"] == "Almuerzo", js and js.get("turnos"))
+c, js = pedir("GET", f"/api/viandas?fecha={HOY.isoformat()}&turno=Cena", token=viandas)
+esperar("un turno que no se usa vuelve a Almuerzo", c == 200 and js["turno"] == "Almuerzo", js and js.get("turno"))
 
-if turno:
-    c, js = pedir("POST", "/api/viandas/iniciar", {"fecha": HOY.isoformat(), "turno": turno}, viandas)
+# Un día sin empezar (para atrás desde hoy), con el único turno
+turno, DIA_VIANDAS = "Almuerzo", None
+for atras in range(0, 60):
+    d = HOY - datetime.timedelta(days=atras)
+    c, js = pedir("GET", f"/api/viandas?fecha={d.isoformat()}&turno={turno}", token=viandas)
+    if c == 200 and js["jornada"] is None:
+        DIA_VIANDAS = d
+        break
+esperar("hay un día sin empezar para probar viandas", DIA_VIANDAS is not None)
+
+if DIA_VIANDAS:
+    c, js = pedir("POST", "/api/viandas/iniciar", {"fecha": DIA_VIANDAS.isoformat(), "turno": turno}, viandas)
     esperar("iniciar el control del día", c == 200 and js["jornada"] and len(js["entregas"]) > 0, f"{c} {js}")
     jornada = js["jornada"]["id"]
     entrega = js["entregas"][0]["id"]
     esperar("las viandas traen al trabajador con nombre y legajo",
             js["entregas"][0]["trabajador"]["nombre"] and "legajo" in js["entregas"][0]["trabajador"], js["entregas"][0])
 
-    c, js2 = pedir("POST", "/api/viandas/iniciar", {"fecha": HOY.isoformat(), "turno": turno}, viandas)
+    c, js2 = pedir("POST", "/api/viandas/iniciar", {"fecha": DIA_VIANDAS.isoformat(), "turno": turno}, viandas)
     esperar("iniciar dos veces no duplica", c == 200 and js2["jornada"]["id"] == jornada and len(js2["entregas"]) == len(js["entregas"]), f"{c}")
 
     esperar("cargar recibidas", pedir("POST", f"/api/viandas/jornadas/{jornada}/recibidas", {"recibidas": 10}, viandas)[0] == 200)
@@ -196,7 +203,7 @@ if turno:
     c, js = pedir("POST", f"/api/viandas/jornadas/{jornada}/marcar-pendientes", {}, viandas)
     esperar("marcar pendientes como entregadas", c == 200 and js["cantidad"] >= 1, f"{c} {js}")
 
-    c, js = pedir("GET", f"/api/viandas?fecha={HOY.isoformat()}&turno={turno}", token=viandas)
+    c, js = pedir("GET", f"/api/viandas?fecha={DIA_VIANDAS.isoformat()}&turno={turno}", token=viandas)
     esperar("totales: ya no quedan pendientes", c == 200 and js["totales"]["pendientes"] == 0, js and js.get("totales"))
 
     esperar("cerrar el día", pedir("POST", f"/api/viandas/jornadas/{jornada}/cerrar", {}, viandas)[0] == 200)

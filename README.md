@@ -105,6 +105,16 @@ Administrador y supervisor ven todos. El encargado de personal ve asistencias y 
 
 En **Reportes** elegir *Viandas: resumen mensual por trabajador* (o el botón **Resumen del mes** en Viandas). Muestra por persona las viandas entregadas por turno, el total y los días, y se puede descargar en Excel o PDF.
 
+## Turnos de viandas
+
+En la obra hay un solo turno: **Almuerzo**. Está configurado en `appsettings.json`:
+
+```json
+"Viandas": { "Turnos": [ "Almuerzo" ] }
+```
+
+Con un único turno, la web y la app no muestran el selector. Si algún día hace falta otro, se agrega a esa lista (valen `Desayuno`, `Almuerzo`, `Merienda` y `Cena`) y el selector vuelve a aparecer. Los días ya cargados con un turno que se sacó no se borran: siguen contando en los reportes, y en el resumen mensual aparece su columna si hay datos de ese turno.
+
 ## App del celular (API)
 
 La app Android no se conecta a SQL Server: usa una API dentro de esta misma web (`Controllers/Api/`), con los mismos servicios, reglas y roles que las pantallas.

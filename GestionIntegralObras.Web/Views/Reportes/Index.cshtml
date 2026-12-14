@@ -48,13 +48,16 @@
                 }
             </select>
         </div>
-        <div class="col-md-2" data-solo-para="Viandas,ViandasDetalle">
-            <label class="form-label small">Turno</label>
-            <select name="Turno" class="form-select form-select-sm">
-                <option value="">Todos</option>
-                @foreach (var t in ViandasJornadaViewModel.Turnos) { <option value="@t" selected="@(Model.Turno == t)">@t</option> }
-            </select>
-        </div>
+        @if (ViandasJornadaViewModel.Turnos.Length > 1)
+        {
+            <div class="col-md-2" data-solo-para="Viandas,ViandasDetalle">
+                <label class="form-label small">Turno</label>
+                <select name="Turno" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    @foreach (var t in ViandasJornadaViewModel.Turnos) { <option value="@t" selected="@(Model.Turno == t)">@t</option> }
+                </select>
+            </div>
+        }
         <div class="col-md-2" data-solo-para="Personal">
             <label class="form-label small">Estado</label>
             <select name="EstadoTrabajador" class="form-select form-select-sm">

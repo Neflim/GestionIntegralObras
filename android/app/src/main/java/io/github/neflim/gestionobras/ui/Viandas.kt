@@ -34,9 +34,10 @@ fun PantallaViandas(vm: ObrasViewModel) {
         BarraModulo(vm, "Viandas", m.turno)
         Lista {
             item { SelectorFecha(m.fecha, m.esHoy, m::moverDia, m::irAHoy) }
-            item {
-                val turnos = dia?.turnos?.takeIf { it.isNotEmpty() } ?: listOf("Desayuno", "Almuerzo", "Merienda", "Cena")
-                Opciones(turnos.map { it to it }, m.turno, m::elegirTurno, "turno")
+            // Con un solo turno (lo normal: Almuerzo) no se muestra nada para elegir
+            val turnos = dia?.turnos.orEmpty()
+            if (turnos.size > 1) {
+                item { Opciones(turnos.map { it to it }, m.turno, m::elegirTurno, "turno") }
             }
             item { Mensajes(vm) }
             if (dia == null) return@Lista

@@ -62,6 +62,9 @@ builder.Services.AddScoped<IReportesService, ReportesService>();
 // Protección del ingreso (un solo contador para toda la aplicación)
 builder.Services.AddSingleton<ProtectorIngreso>();
 
+// Turnos de viandas de esta obra (appsettings.json, "Viandas:Turnos"; por defecto solo Almuerzo)
+TurnosViandas.Configurar(builder.Configuration);
+
 // Reglas de contraseñas (las usan la web y la API del celular)
 builder.Services.AddScoped<ClavesService>();
 

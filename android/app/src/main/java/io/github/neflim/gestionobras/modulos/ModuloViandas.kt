@@ -44,6 +44,8 @@ class ModuloViandas(private val t: Tareas) {
 
     private fun mostrar(nuevo: ViandasDia) {
         dia = nuevo
+        // La web corrige el turno si no se usa en esta obra (por defecto solo Almuerzo)
+        turno = nuevo.turno
         recibidas = nuevo.jornada?.recibidas?.toString() ?: ""
     }
 

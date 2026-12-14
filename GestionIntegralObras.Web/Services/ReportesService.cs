@@ -143,12 +143,16 @@ namespace GestionIntegralObras.Web.Services
             filtro.FechaHasta = inicio.AddMonths(1).AddDays(-1);
             filtro.Turno = null;
 
-            var turnos = ViandasJornadaViewModel.Turnos;
+            var entregas = await _viandasRepo.ObtenerDetalleEntregasAsync(filtro.FechaDesde, filtro.FechaHasta);
+
+            // Una columna por turno activo, más las de turnos que ya no se usan pero tienen datos ese mes
+            var turnos = TurnosViandas.Todos
+                .Where(t => ViandasJornadaViewModel.Turnos.Contains(t) || entregas.Any(e => e.Turno == t))
+                .ToArray();
             filtro.Columnas = new() { "Legajo", "Trabajador", "Sector" };
             filtro.Columnas.AddRange(turnos);
             filtro.Columnas.AddRange(new[] { "Total", "Días", "No corresponde", "Problemas", "Sin marcar" });
 
-            var entregas = await _viandasRepo.ObtenerDetalleEntregasAsync(filtro.FechaDesde, filtro.FechaHasta);
             if (entregas.Count == 0) return;
 
             var porTrabajador = entregas
